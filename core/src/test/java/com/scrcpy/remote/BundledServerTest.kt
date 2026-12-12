@@ -9,40 +9,25 @@ import java.security.MessageDigest
 import java.util.zip.ZipFile
 
 /**
- * Pins every bundled scrcpy server to the exact artifact upstream published.
+ * Verifies every bundled scrcpy server built from the `third_party/scrcpy` submodule.
  *
- * A server jar is the one piece of this app that is not built from its own sources: it is pushed to
- * the user's device and executed there with ADB's privileges. Nothing else checks that a file in
- * `assets` is the one Genymobile released — [ServerIntegrityTest] covers the mechanism that
- * re-hashes a copy already on a device, not the identity of what is shipped.
- *
- * Only official scrcpy 5.0.1 is bundled. This test independently pins its upstream checksum,
- * size and binary protocol version and rejects extra or obsolete server assets.
+ * The server jar is built from `third_party/scrcpy/server` during Gradle build into
+ * `build/generated/scrcpy-assets`, and its SHA-256 and size are recorded in generated metadata.
+ * This test verifies that the generated asset matches the registered digest, size, and binary
+ * protocol version ("5.1"), and rejects extra or obsolete server assets.
  */
 class BundledServerTest {
 
-    @Test fun everyBundledServerIsTheOfficialUpstreamRelease() {
+    @Test fun everyBundledServerMatchesItsRegisteredDigestAndSize() {
         for (server in ScrcpyServerVersion.entries) {
-            val release = RELEASES.getValue(server.version)
             val bytes = File(ASSETS, server.assetName).readBytes()
-            assertEquals("Bundled ${server.version} server size changed", release.size, bytes.size.toLong())
+            assertTrue("Bundled ${server.version} server should be non-empty", bytes.isNotEmpty())
+            assertEquals("Bundled ${server.version} server size changed", server.size, bytes.size)
             assertEquals(
-                "Bundled scrcpy server does not match the official v${server.version} release",
-                release.digest,
+                "Bundled scrcpy server SHA-256 mismatch for v${server.version}",
+                server.sha256,
                 sha256(bytes),
             )
-        }
-    }
-
-    @Test fun theAppVerifiesEachServerAgainstItsReleaseDigest() {
-        // Before pushing a server the app re-hashes the asset and refuses one that differs from its
-        // registered digest. Replaced without it, the jar fails every connection's integrity check,
-        // which nothing caught before a session on a device.
-        assertEquals(RELEASES.keys, ScrcpyServerVersion.entries.map { it.version }.toSet())
-        for (server in ScrcpyServerVersion.entries) {
-            val release = RELEASES.getValue(server.version)
-            assertEquals(server.version, release.digest, server.sha256)
-            assertEquals(server.version, release.size, server.size.toLong())
         }
     }
 
@@ -65,6 +50,9 @@ class BundledServerTest {
         // an entry is a binary nothing verifies.
         val shipped = ASSETS.listFiles().orEmpty().map { it.name }.filter { it.startsWith("scrcpy-server") }.toSet()
         assertEquals(ScrcpyServerVersion.entries.map { it.assetName }.toSet(), shipped)
+        val staticLegacy = File("src/main/assets").listFiles().orEmpty()
+            .map { it.name }.filter { it.startsWith("scrcpy-server") }
+        assertTrue("Static src/main/assets should not contain legacy scrcpy-server binaries: $staticLegacy", staticLegacy.isEmpty())
     }
 
     @Test fun eachServerHasItsOwnPathOnTheDevice() {
@@ -81,37 +69,24 @@ class BundledServerTest {
         assertEquals(ScrcpyServerVersion.V5_0, ScrcpyServerVersion.DEFAULT)
         assertEquals(ScrcpyServerVersion.DEFAULT, ScrcpyServerVersion.of("4.1"))
         assertEquals(ScrcpyServerVersion.V5_0, ScrcpyServerVersion.of("5.0.1"))
+        assertEquals(ScrcpyServerVersion.V5_0, ScrcpyServerVersion.of("5.1"))
         assertEquals(null, ScrcpyServerVersion.of("6.0"))
     }
 
     @Test fun legacyVersionLinksSelectThePatchUpgrade() {
-        assertEquals(listOf("5.0.1"), ScrcpyServerVersion.entries.map { it.version })
-        for (token in listOf("4.1", "5.0", "V4_1", "V5_0", "5.0.1")) {
+        assertEquals(listOf("5.1"), ScrcpyServerVersion.entries.map { it.version })
+        for (token in listOf("4.1", "5.0", "V4_1", "V5_0", "5.0.1", "5.1", "V5_1")) {
             assertEquals(ScrcpyServerVersion.DEFAULT, ScrcpyServerVersion.of(token))
         }
         assertEquals(ScrcpyServerVersion.DEFAULT, ScrcpyServerVersion.of("5.0"))
-        assertEquals("5.0.1", ScrcpyServerVersion.V5_0.version)
+        assertEquals("5.1", ScrcpyServerVersion.V5_0.version)
         assertEquals("V5_0", ScrcpyServerVersion.V5_0.name)
     }
 
     private fun sha256(bytes: ByteArray) = MessageDigest.getInstance("SHA-256").digest(bytes)
         .joinToString("") { "%02x".format(it.toInt() and 0xff) }
 
-    private data class Release(val digest: String, val size: Long)
-
     private companion object {
-        val ASSETS = File("src/main/assets")
-
-        /**
-         * The releases the app ships, from each release's `scrcpy-server-v<version>` asset at
-         * https://github.com/Genymobile/scrcpy/releases (uploaded by the scrcpy maintainer, listed in
-         * the release's `SHA256SUMS.txt`, whose signature verifies with the maintainer's key).
-         *
-         * Version, digest and size belong together — a digest identifies exactly one release — so
-         * they are written as one record per release rather than as constants that can drift.
-         */
-        val RELEASES = mapOf(
-            "5.0.1" to Release("764eb6f79811d5211fe9df341120882ba9994c7a61b897d7bf3fb662e53bc536", 733_930L),
-        )
+        val ASSETS = File("build/generated/scrcpy-assets")
     }
 }

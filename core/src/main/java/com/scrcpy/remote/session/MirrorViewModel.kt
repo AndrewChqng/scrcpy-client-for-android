@@ -689,6 +689,7 @@ class MirrorViewModel @JvmOverloads constructor(
         directCompanion: Boolean = false,
         wmSize: String? = null,
         videoBitRateKbps: Int? = null,
+        videoCodecOptions: String? = null,
         customTransport: ((StartupResources, (String) -> Unit) -> com.scrcpy.remote.scrcpy.ScrcpyByteStreams)? = null,
         settingsProvider: () -> MirrorSettings = { settings },
     ) {
@@ -709,6 +710,7 @@ class MirrorViewModel @JvmOverloads constructor(
             directCompanion = directCompanion,
             wmSize = wmSize,
             videoBitRateKbps = videoBitRateKbps,
+            videoCodecOptions = videoCodecOptions,
             customTransport = customTransport,
             settingsProvider = settingsProvider,
         )
@@ -779,9 +781,10 @@ class MirrorViewModel @JvmOverloads constructor(
                 startupDeadline.run {
                     awaitStartup(handoff, startup) {
                         val baseOptions = settings.toOptions().copy(flexDisplay = desktop != null)
-                        val options = connection.videoBitRateKbps?.let { kbps ->
-                            baseOptions.copy(videoBitRate = kbps * 1_000)
-                        } ?: baseOptions
+                        val options = baseOptions.copy(
+                            videoBitRate = connection.videoBitRateKbps?.let { it * 1_000 } ?: baseOptions.videoBitRate,
+                            videoCodecOptions = connection.videoCodecOptions ?: baseOptions.videoCodecOptions,
+                        )
                         val transport = connection.customTransport
                         if (transport != null) {
                             ScrcpySession.startCustom(

@@ -34,21 +34,38 @@ data class WearStreamConfig(
     val maxFps: Int = DEFAULT_MAX_FPS,
     val videoCodec: VideoCodec = DEFAULT_VIDEO_CODEC,
     val displayMode: WearDisplayMode = WearDisplayMode.NATIVE,
+    val lowBandwidthMode: Boolean = false,
 ) {
+    val videoCodecOptions: String?
+        get() = if (lowBandwidthMode) BLUETOOTH_CODEC_OPTIONS else null
+
     val summary: String
-        get() = "${maxSize}p · ${formatBitrateKbps(bitRateKbps)} · ${maxFps}fps · ${videoCodec.label}"
+        get() = buildString {
+            append("${maxSize}p · ${formatBitrateKbps(bitRateKbps)} · ${maxFps}fps · ${videoCodec.label}")
+            if (lowBandwidthMode) append(" · BT")
+        }
 
     fun nextResolution(): WearStreamConfig = copy(maxSize = cycleNext(RESOLUTION_OPTIONS, maxSize))
     fun nextBitrate(): WearStreamConfig = copy(bitRateKbps = cycleNext(BITRATE_KBPS_OPTIONS, bitRateKbps))
     fun nextFps(): WearStreamConfig = copy(maxFps = cycleNext(FPS_OPTIONS, maxFps))
     fun nextCodec(): WearStreamConfig = copy(videoCodec = cycleNext(CODEC_OPTIONS, videoCodec))
     fun nextDisplayMode(): WearStreamConfig = copy(displayMode = displayMode.next())
+    fun toggleLowBandwidthMode(): WearStreamConfig = copy(lowBandwidthMode = !lowBandwidthMode)
+
+    fun withBluetoothPreset(preferredCodec: VideoCodec): WearStreamConfig = copy(
+        maxSize = 640,
+        bitRateKbps = 600,
+        maxFps = 20,
+        videoCodec = preferredCodec,
+        lowBandwidthMode = true,
+    )
 
     companion object {
         const val DEFAULT_MAX_SIZE = 720
         const val DEFAULT_BITRATE_KBPS = 2000
         const val DEFAULT_MAX_FPS = 30
         val DEFAULT_VIDEO_CODEC = VideoCodec.H264
+        const val BLUETOOTH_CODEC_OPTIONS = "bitrate-mode=2,i-frame-interval=10,max-bframes=0,low-latency=1,priority=0"
 
         val RESOLUTION_OPTIONS = listOf(640, 720, 960, 1080, 1280, 1600)
         val BITRATE_KBPS_OPTIONS = listOf(250, 500, 750, 1000, 2000, 4000, 8000, 12000, 16000)
@@ -104,11 +121,15 @@ object WearMirrorDefaults {
         audioEnabled = false,
         syncMode = PlaybackSyncMode.LOW_LATENCY,
         keepActive = true,
+        clipboardAutosync = false,
         captureEdgeGestures = true,
     )
 
     fun toScrcpyOptions(config: WearStreamConfig = WearStreamConfig()): com.scrcpy.remote.scrcpy.ScrcpyOptions =
-        toMirrorSettings(config).toOptions().copy(videoBitRate = config.bitRateKbps * 1_000)
+        toMirrorSettings(config).toOptions().copy(
+            videoBitRate = config.bitRateKbps * 1_000,
+            videoCodecOptions = config.videoCodecOptions,
+        )
 
     /**
      * Parses `scrcpy://connect?host=...&port=...` or `scrcpy://direct?host=...&port=...`.

@@ -45,7 +45,7 @@ android {
     }
 
     androidResources {
-        noCompress += "scrcpy-server-v5.0.1"
+        noCompress += "scrcpy-server-v5.1"
     }
 
     packaging {

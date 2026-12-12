@@ -2,7 +2,7 @@
   "components": [
     {
       "name": "scrcpy server",
-      "version": "5.0.1",
+      "version": "5.1",
       "license": "Apache License 2.0",
       "copyright": "Copyright (C) 2018 Genymobile. Copyright (C) 2018-2026 Romain Vimont.",
       "url": "https://github.com/Genymobile/scrcpy",
@@ -104,6 +104,14 @@
       "url": "https://jspecify.dev",
       "files": ["licenses/Apache-2.0.txt"],
       "artifacts": ["org.jspecify:jspecify"]
+    },
+    {
+      "name": "ZXing Core",
+      "version": "3.5.3",
+      "license": "Apache License 2.0",
+      "url": "https://github.com/zxing/zxing",
+      "files": ["licenses/Apache-2.0.txt"],
+      "artifacts": ["com.google.zxing:core"]
     }
   ]
 }

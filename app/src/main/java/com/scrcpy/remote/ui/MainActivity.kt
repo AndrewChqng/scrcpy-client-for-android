@@ -57,6 +57,8 @@ import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.FileCopy
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.NetworkCheck
+import androidx.compose.material.icons.filled.QrCode2
+import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.AddToHomeScreen
@@ -142,6 +144,10 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.IntentCompat
 import androidx.core.net.toUri
 import androidx.core.view.WindowCompat
+import com.scrcpy.remote.adb.AdbQrCode
+import com.scrcpy.remote.adb.AdbQrPairing
+import com.scrcpy.remote.adb.AdbServiceKind
+import com.scrcpy.remote.adb.LanAdbService
 import com.scrcpy.remote.data.SavedDevice
 import com.scrcpy.remote.data.sameEndpoint
 import com.scrcpy.remote.data.takeWholeChars
@@ -308,6 +314,10 @@ class MainActivity : ComponentActivity() {
                     transfers = transfers,
                     history = history,
                     onConnect = ::connectFromList,
+                    onConnectEndpoint = { host, port, deviceId ->
+                        startMirroring(host, port, deviceId = deviceId, carryShare = true)
+                    },
+                    onScannedLink = { pendingLink = it },
                     // Pending from the moment the share arrives, not only once its copy is taken:
                     // the copy can take a while, and the list is the destination picker meanwhile.
                     sharePending = pendingShare != null || shareCopying || shareIngest is ShareIngest.Ready,
@@ -559,6 +569,16 @@ class MainActivity : ComponentActivity() {
      * While the shared file is still copying, the pick is kept and connects with the file once it
      * lands.
      */
+    override fun onStart() {
+        super.onStart()
+        viewModel.startDiscovery()
+    }
+
+    override fun onStop() {
+        viewModel.stopDiscovery()
+        super.onStop()
+    }
+
     private fun connectFromList(device: SavedDevice) {
         if (viewModel.queueShareDestination(device)) return
         startMirroring(device.host, device.port, device.id, carryShare = true)
@@ -908,6 +928,8 @@ private fun MainScreen(
     transfers: ProfileTransferViewModel,
     history: BackupHistoryViewModel,
     onConnect: (SavedDevice) -> Unit,
+    onConnectEndpoint: (host: String, port: Int, deviceId: String?) -> Unit = { _, _, _ -> },
+    onScannedLink: (LinkEndpoint) -> Unit = {},
     sharePending: Boolean,
     onCancelShare: () -> Unit,
     shareCopying: Boolean = false,
@@ -915,6 +937,7 @@ private fun MainScreen(
     shareIsApp: Boolean = false,
 ) {
     val devices by viewModel.devices.collectAsState()
+    val discoveredServices by viewModel.discoveredServices.collectAsState()
     val settings by viewModel.settings.collectAsState()
     val pairingState by viewModel.pairingState.collectAsState()
     val persistenceIssues by viewModel.errors.collectAsState()
@@ -937,6 +960,10 @@ private fun MainScreen(
     var editBaseline by rememberSaveable(stateSaver = SavedDeviceDraftSaver) { mutableStateOf<SavedDevice?>(null) }
     var showDeviceDialog by rememberSaveable { mutableStateOf(false) }
     var showPairDialog by rememberSaveable { mutableStateOf(false) }
+    var showQrScanner by rememberSaveable { mutableStateOf(false) }
+    var activeQrPairing by remember { mutableStateOf<AdbQrPairing?>(null) }
+    var pairInitialHost by rememberSaveable { mutableStateOf("") }
+    var pairInitialPort by rememberSaveable { mutableStateOf("") }
     LaunchedEffect(openPairing) { if (openPairing) { showPairDialog = true; onPairingOpened() } }
     val connectionCheck by viewModel.connectionCheck.collectAsState()
     var showSettings by rememberSaveable { mutableStateOf(false) }
@@ -1028,6 +1055,18 @@ private fun MainScreen(
                 ),
                 scrollBehavior = titleScroll,
                 actions = {
+                    IconButton(
+                        onClick = {
+                            viewModel.resetPairingState()
+                            activeQrPairing = AdbQrCode.generate()
+                        },
+                        enabled = !mutation.busy,
+                    ) {
+                        Icon(Icons.Default.QrCode2, contentDescription = "Pair with QR code")
+                    }
+                    IconButton(onClick = { showQrScanner = true }, enabled = !mutation.busy) {
+                        Icon(Icons.Default.QrCodeScanner, contentDescription = "Scan QR code")
+                    }
                     IconButton(onClick = { showSettings = true }, enabled = !mutation.busy) {
                         Icon(Icons.Default.Settings, contentDescription = stringResource(R.string.settings))
                     }
@@ -1151,8 +1190,24 @@ private fun MainScreen(
             onFavoriteChange = { device, favorite ->
                 if (!mutation.busy) viewModel.setFavorite(device.id, favorite)
             },
-            onPair = { showPairDialog = true },
+            onPair = {
+                pairInitialHost = ""
+                pairInitialPort = ""
+                showPairDialog = true
+            },
             onAdd = addDevice,
+            discoveredServices = discoveredServices,
+            onConnectDiscovered = { svc ->
+                val saved = devices.firstOrNull { sameEndpoint(it.host, it.port, svc.host, svc.port) }
+                if (saved != null) onConnect(saved)
+                else onConnectEndpoint(svc.host, svc.port, null)
+            },
+            onPairDiscovered = { svc ->
+                pairInitialHost = svc.host
+                pairInitialPort = svc.port.toString()
+                viewModel.resetPairingState()
+                showPairDialog = true
+            },
             removalBusy = mutation.busy,
             onConnectionHistory = { historyDeviceId = it.id },
             onCheckConnection = viewModel::checkConnection,
@@ -1213,11 +1268,67 @@ private fun MainScreen(
     if (showPairDialog) {
         PairDialog(
             state = pairingState,
+            initialHost = pairInitialHost,
+            initialPort = pairInitialPort,
+            onShowQr = {
+                showPairDialog = false
+                pairInitialHost = ""
+                pairInitialPort = ""
+                viewModel.resetPairingState()
+                activeQrPairing = AdbQrCode.generate()
+            },
+            onScanQr = {
+                showPairDialog = false
+                showQrScanner = true
+            },
             onPair = { host, port, code -> viewModel.pair(host, port, code) },
             onDismiss = {
                 showPairDialog = false
+                pairInitialHost = ""
+                pairInitialPort = ""
                 viewModel.resetPairingState()
             },
+        )
+    }
+
+    activeQrPairing?.let { qr ->
+        LaunchedEffect(qr) {
+            viewModel.pairWithQr(qr)
+        }
+        QrPairingDialog(
+            pairing = qr,
+            state = pairingState,
+            onRegenerate = {
+                viewModel.resetPairingState()
+                activeQrPairing = AdbQrCode.generate()
+            },
+            onDismiss = {
+                activeQrPairing = null
+                viewModel.resetPairingState()
+            },
+        )
+    }
+
+    if (showQrScanner) {
+        QrScannerDialog(
+            onScanned = { raw ->
+                showQrScanner = false
+                val adbQr = AdbQrCode.parse(raw)
+                if (adbQr != null) {
+                    pairInitialHost = ""
+                    pairInitialPort = ""
+                    showPairDialog = true
+                    viewModel.pairWithQr(adbQr)
+                } else {
+                    val link = parseLinkEndpoint(raw)
+                    if (link != null) {
+                        onScannedLink(link)
+                    } else {
+                        scope.launch { snackbar.showSnackbar("Unsupported QR code") }
+                    }
+                }
+            },
+            onDismiss = { showQrScanner = false },
         )
     }
 
@@ -1321,8 +1432,18 @@ internal fun DeviceList(
     removalBusy: Boolean = false,
     onConnectionHistory: (SavedDevice) -> Unit = {},
     onCheckConnection: (SavedDevice) -> Unit = {},
+    discoveredServices: List<LanAdbService> = emptyList(),
+    onConnectDiscovered: (LanAdbService) -> Unit = {},
+    onPairDiscovered: (LanAdbService) -> Unit = {},
 ) {
     val visible = remember(devices, searchQuery) { visibleDevices(devices, searchQuery) }
+    val visibleDiscovered = remember(discoveredServices, searchQuery) {
+        val q = searchQuery.trim()
+        discoveredServices.filter { svc ->
+            (svc.kind == AdbServiceKind.CONNECT || svc.kind == AdbServiceKind.PAIRING) &&
+                (q.isEmpty() || svc.serviceName.contains(q, ignoreCase = true) || svc.host.contains(q, ignoreCase = true))
+        }
+    }
     // From the whole list in its saved order, not the sorted or searched one, so a device keeps
     // its colour while searching or when another is made a favourite.
     val colours = remember(devices) { deviceAvatarColors(devices) }
@@ -1385,6 +1506,60 @@ internal fun DeviceList(
 
         // Setup help is for adding a device: after the devices once there are some, rather than
         // between the user and them on every visit, and under the empty list's buttons before.
+        if (visibleDiscovered.isNotEmpty()) {
+            item(key = "mdns-header") {
+                Text(
+                    text = "Nearby devices (mDNS)",
+                    modifier = Modifier.padding(top = 8.dp).semantics { heading() },
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            items(visibleDiscovered, key = { "mdns:${it.kind.name}:${it.host}:${it.port}" }) { svc ->
+                val isPair = svc.kind == AdbServiceKind.PAIRING
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Wifi,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                text = if (isPair) "Pair: ${svc.serviceName}" else svc.serviceName,
+                                style = MaterialTheme.typography.titleSmall,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = "${svc.host}:${svc.port}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        if (isPair) {
+                            OutlinedButton(onClick = { onPairDiscovered(svc) }) {
+                                Text(stringResource(R.string.pair))
+                            }
+                        } else {
+                            Button(onClick = { onConnectDiscovered(svc) }) {
+                                Text("Connect")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         if (searchQuery.isBlank()) item(key = "device-list-pairing") {
             WirelessDebuggingCard(
                 expanded = pairingHelpExpanded,

@@ -168,8 +168,8 @@ android {
     androidResources {
         // The scrcpy server is a jar; make sure it is stored uncompressed-safe and never stripped.
         // aapt2 matches by file-name suffix, so the versioned asset name must be listed
-        // (plain "scrcpy-server" never matched scrcpy-server-v5.0.1). Update with the bundled server.
-        noCompress += "scrcpy-server-v5.0.1"
+        // (plain "scrcpy-server" never matched scrcpy-server-v5.1). Update with the bundled server.
+        noCompress += "scrcpy-server-v5.1"
     }
 
     packaging {
@@ -255,6 +255,7 @@ dependencies {
     implementation(project(":libadb"))
     implementation(libs.conscrypt.android)
     implementation(libs.bouncycastle.pkix)
+    implementation(libs.zxing.core)
 
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.test.runner)

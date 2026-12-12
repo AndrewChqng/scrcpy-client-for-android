@@ -120,7 +120,7 @@ Unknown, duplicate, out-of-range, or conflicting parameters reject the entire li
 app/src/main/java/com/scrcpy/remote/
 ├── adb/        # ADB/TLS connection management, sync: file push, mDNS port discovery, RSA/X.509 identity
 ├── data/       # Saved devices, per-device & global settings codecs, versioned backups, rollback snapshots
-├── scrcpy/     # scrcpy 5.0.1 options, stream framing, control/device messages, app/camera/display/encoder parsers
+├── scrcpy/     # scrcpy 5.1 options, stream framing, control/device messages, app/camera/display/encoder parsers
 ├── session/    # MirrorViewModel, MediaCodec video/audio pumps, PCM playback, MP4 muxer, APK/bundle installer
 └── ui/         # Jetpack Compose screens, floating controls, precision pad, live keyboard, legal & diagnostic views
 
@@ -136,7 +136,7 @@ third_party/libadb/
 - **Bounded Backpressure:** Video (`4 MiB` packet cap, `8 MiB` ownership budget) and audio (`256 KiB` packet cap, `512 KiB` ownership budget) use pooled buffers and consumer-driven ADB packet acknowledgements (`2 MiB` peer-credit ceiling) so stalled decoders or networks cannot exhaust heap memory.
 - **Input Safety:** Coalesced per-pointer move queues preserve all down/up/key/scroll transitions in order, release held pointers and keys on disconnect/focus-loss/rotation/lock, and enforce `SessionInputGate` boundaries when Input Lock is active.
 - **Foreground Lifecycle:** Active sessions hold an Android `connectedDevice` foreground service (`mediaPlayback` when background audio is active; `dataSync` during active file transfers with Android 15 timeout handling).
-- **Bundled Server Verification:** Only official unmodified `scrcpy-server-v5.0.1` is packaged (`SHA-256: 764eb6f79811d5211fe9df341120882ba9994c7a61b897d7bf3fb662e53bc536`, `733,930` bytes). Both the APK asset and the remote copy on `/data/local/tmp/` are verified by SHA-256 before execution, and `BundledServerTest` pins the binary digest, size, and embedded version string.
+- **Bundled Server Verification:** Built directly from the `third_party/scrcpy` submodule (`v5.1`) during Gradle build into `scrcpy-server-v5.1`. Both the APK asset and the remote copy on `/data/local/tmp/` are verified by SHA-256 before execution, and `BundledServerTest` pins the generated binary digest, size, and embedded version string.
 
 ---
 

@@ -94,4 +94,22 @@ class WearMirrorDefaultsTest {
         assertNull(WearMirrorDefaults.parseConnectDeepLink("scrcpy://connect?host=192.168.0.10&port=99999"))
         assertNull(WearMirrorDefaults.parseConnectDeepLink("scrcpy://connect"))
     }
+
+    @Test fun bluetoothPresetDisablesClipboardAndAddsLowLatencyCodecOptions() {
+        val base = WearMirrorDefaults.toScrcpyOptions(WearStreamConfig())
+        assertTrue(base.toServerArgs().contains("clipboard_autosync=false"))
+        assertNull(base.videoCodecOptions)
+
+        val bt = WearStreamConfig().withBluetoothPreset(VideoCodec.H265)
+        assertEquals(640, bt.maxSize)
+        assertEquals(600, bt.bitRateKbps)
+        assertEquals(20, bt.maxFps)
+        assertEquals(VideoCodec.H265, bt.videoCodec)
+        assertTrue(bt.lowBandwidthMode)
+        assertTrue(bt.summary.endsWith("· BT"))
+
+        val args = WearMirrorDefaults.toScrcpyOptions(bt).toServerArgs()
+        assertTrue(args.contains("clipboard_autosync=false"))
+        assertTrue(args.contains("video_codec_options=${WearStreamConfig.BLUETOOTH_CODEC_OPTIONS}"))
+    }
 }

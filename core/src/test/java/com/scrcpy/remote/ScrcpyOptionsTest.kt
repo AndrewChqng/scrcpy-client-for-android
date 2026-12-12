@@ -34,7 +34,7 @@ class ScrcpyOptionsTest {
     fun firstArgumentIsTheChosenServersVersion() {
         // The server refuses a client naming another version, so the argument has to follow the
         // server the session actually starts, not the newest one bundled.
-        assertEquals("5.0.1", ScrcpyOptions(scid = 1).toServerArgs().first())
+        assertEquals("5.1", ScrcpyOptions(scid = 1).toServerArgs().first())
         for (server in ScrcpyServerVersion.entries) {
             assertEquals(server.version, ScrcpyOptions(scid = 1, server = server).toServerArgs().first())
             val options = com.scrcpy.remote.data.MirrorSettings(serverVersion = server).toOptions()
@@ -189,7 +189,7 @@ class ScrcpyOptionsTest {
         assertTrue(
             command.startsWith(
                 "CLASSPATH=/data/local/tmp/scrcpy-server.jar app_process / " +
-                    "com.genymobile.scrcpy.Server 5.0.1 scid=12345678 "
+                    "com.genymobile.scrcpy.Server 5.1 scid=12345678 "
             )
         )
     }

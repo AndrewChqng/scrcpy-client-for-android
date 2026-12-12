@@ -86,7 +86,8 @@ class WearMirrorActivity : ComponentActivity() {
             ?: WearStreamConfig.DEFAULT_VIDEO_CODEC
         val displayModeName = intent.getStringExtra(EXTRA_DISPLAY_MODE)
         val displayMode = WearDisplayMode.entries.firstOrNull { it.name == displayModeName } ?: WearDisplayMode.NATIVE
-        val streamConfig = WearStreamConfig(maxSize, bitRateKbps, maxFps, videoCodec, displayMode)
+        val lowBandwidthMode = intent.getBooleanExtra(EXTRA_LOW_BANDWIDTH, false)
+        val streamConfig = WearStreamConfig(maxSize, bitRateKbps, maxFps, videoCodec, displayMode, lowBandwidthMode)
 
         if (host == null && wearNodeId == null) {
             finish()
@@ -121,6 +122,7 @@ class WearMirrorActivity : ComponentActivity() {
             directCompanion = directCompanion,
             wmSize = wmSize,
             videoBitRateKbps = streamConfig.bitRateKbps,
+            videoCodecOptions = streamConfig.videoCodecOptions,
             customTransport = customTransport,
         )
 
@@ -369,6 +371,7 @@ class WearMirrorActivity : ComponentActivity() {
         private const val EXTRA_DISPLAY_MODE = "display_mode"
         private const val EXTRA_DIRECT_COMPANION = "direct_companion"
         private const val EXTRA_WEAR_NODE_ID = "wear_node_id"
+        private const val EXTRA_LOW_BANDWIDTH = "low_bandwidth_mode"
 
         fun createIntent(
             context: Context,
@@ -389,6 +392,7 @@ class WearMirrorActivity : ComponentActivity() {
             putExtra(EXTRA_MAX_FPS, streamConfig.maxFps)
             putExtra(EXTRA_VIDEO_CODEC, streamConfig.videoCodec.name)
             putExtra(EXTRA_DISPLAY_MODE, streamConfig.displayMode.name)
+            putExtra(EXTRA_LOW_BANDWIDTH, streamConfig.lowBandwidthMode)
             putExtra(EXTRA_DIRECT_COMPANION, directCompanion)
             if (wearNodeId != null) putExtra(EXTRA_WEAR_NODE_ID, wearNodeId)
         }

@@ -19,6 +19,7 @@ sealed interface DirectBridgeCommand {
         val keepActive: Boolean,
         val newDisplay: String? = null,
         val wmSize: String? = null,
+        val videoCodecOptions: String? = null,
     ) : DirectBridgeCommand
 
     data class Control(val token: String) : DirectBridgeCommand
@@ -121,6 +122,9 @@ object DirectBridgeProtocol {
         wmSize?.takeIf { WM_SIZE_REGEX.matches(it) }?.let {
             append(" wm_size=").append(it)
         }
+        options.videoCodecOptions?.takeIf { CODEC_OPTIONS_REGEX.matches(it) }?.let {
+            append(" video_codec_options=").append(it)
+        }
     }
 
     fun formatControlLine(token: String): String = "CONTROL $token"
@@ -149,6 +153,7 @@ object DirectBridgeProtocol {
         var keepActive = true
         var newDisplay: String? = null
         var wmSize: String? = null
+        var videoCodecOptions: String? = null
 
         for (arg in args) {
             val eq = arg.indexOf('=')
@@ -169,12 +174,17 @@ object DirectBridgeProtocol {
                     if (!WM_SIZE_REGEX.matches(value)) return null
                     wmSize = value
                 }
+                "video_codec_options" -> {
+                    if (!CODEC_OPTIONS_REGEX.matches(value)) return null
+                    videoCodecOptions = value
+                }
             }
         }
-        return DirectBridgeCommand.Video(token, maxSize, bitRate, maxFps, codec, keepActive, newDisplay, wmSize)
+        return DirectBridgeCommand.Video(token, maxSize, bitRate, maxFps, codec, keepActive, newDisplay, wmSize, videoCodecOptions)
     }
 
     private val TOKEN_REGEX = Regex("^[A-Za-z0-9_-]{4,64}$")
     private val NEW_DISPLAY_REGEX = Regex("^\\d{3,4}x\\d{3,4}/\\d{2,3}$")
     private val WM_SIZE_REGEX = Regex("^(?:1:1|3:4|\\d{3,4}x\\d{3,4})$")
+    private val CODEC_OPTIONS_REGEX = Regex("^[A-Za-z0-9_=.,:-]{1,256}$")
 }

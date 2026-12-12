@@ -21,6 +21,8 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.QrCode2
+import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.outlined.Info
@@ -37,6 +39,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
@@ -309,11 +312,15 @@ internal fun asciiDigitsOnly(value: String, max: Int = Int.MAX_VALUE): String =
 @Composable
 fun PairDialog(
     state: PairingState,
+    initialHost: String = "",
+    initialPort: String = "",
+    onShowQr: (() -> Unit)? = null,
+    onScanQr: (() -> Unit)? = null,
     onPair: (host: String, port: Int, code: String) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var host by rememberSaveable { mutableStateOf("") }
-    var port by rememberSaveable { mutableStateOf("") }
+    var host by rememberSaveable(initialHost) { mutableStateOf(initialHost) }
+    var port by rememberSaveable(initialPort) { mutableStateOf(initialPort) }
     // Not saveable: a pairing code is a short-lived credential and must not sit in instance state.
     var code by remember { mutableStateOf("") }
 
@@ -331,6 +338,33 @@ fun PairDialog(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 InformationCard(stringResource(R.string.pair_help))
+                if (onShowQr != null || onScanQr != null) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        if (onShowQr != null) {
+                            OutlinedButton(
+                                onClick = onShowQr,
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                Icon(Icons.Default.QrCode2, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.size(6.dp))
+                                Text("Show QR")
+                            }
+                        }
+                        if (onScanQr != null) {
+                            OutlinedButton(
+                                onClick = onScanQr,
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                Icon(Icons.Default.QrCodeScanner, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.size(6.dp))
+                                Text("Scan QR")
+                            }
+                        }
+                    }
+                }
                 val hostError = host.isNotEmpty() && !validHost
                 val portError = port.isNotEmpty() && !validPort
                 // As in the device editor: a line under a field only when there is an error to show.

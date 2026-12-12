@@ -93,6 +93,18 @@ class WearMainViewModel(application: Application) : AndroidViewModel(application
 
     fun cycleDisplayMode() = updateStreamConfig { it.nextDisplayMode() }
 
+    fun toggleLowBandwidthMode() = updateStreamConfig { it.toggleLowBandwidthMode() }
+
+    fun applyBluetoothPreset(probeResult: DeviceProbeResult? = null) {
+        val useH265 = if (probeResult != null) {
+            probeResult.codecs.any { it.codec == VideoCodec.H265 && it.phoneHwEncoder && it.watchHwDecoder }
+        } else {
+            WearMirrorDefaults.hasHardwareDecoder(VideoCodec.H265)
+        }
+        val preferred = if (useH265) VideoCodec.H265 else VideoCodec.H264
+        updateStreamConfig { it.withBluetoothPreset(preferred) }
+    }
+
     fun resetStreamConfig() = updateStreamConfig { WearStreamConfig() }
 
     private fun updateStreamConfig(transform: (WearStreamConfig) -> WearStreamConfig) {
@@ -104,6 +116,7 @@ class WearMainViewModel(application: Application) : AndroidViewModel(application
             .putInt(KEY_MAX_FPS, next.maxFps)
             .putString(KEY_VIDEO_CODEC, next.videoCodec.name)
             .putString(KEY_DISPLAY_MODE, next.displayMode.name)
+            .putBoolean(KEY_LOW_BANDWIDTH, next.lowBandwidthMode)
             .apply()
     }
 
@@ -226,7 +239,8 @@ class WearMainViewModel(application: Application) : AndroidViewModel(application
         val modeName = prefs.getString(KEY_DISPLAY_MODE, null)
         val displayMode = WearDisplayMode.entries.firstOrNull { it.name == modeName }
             ?: WearDisplayMode.NATIVE
-        return WearStreamConfig(maxSize, bitRateKbps, maxFps, codec, displayMode)
+        val lowBandwidthMode = prefs.getBoolean(KEY_LOW_BANDWIDTH, false)
+        return WearStreamConfig(maxSize, bitRateKbps, maxFps, codec, displayMode, lowBandwidthMode)
     }
 
     private companion object {
@@ -237,5 +251,6 @@ class WearMainViewModel(application: Application) : AndroidViewModel(application
         const val KEY_MAX_FPS = "max_fps"
         const val KEY_VIDEO_CODEC = "video_codec"
         const val KEY_DISPLAY_MODE = "display_mode"
+        const val KEY_LOW_BANDWIDTH = "low_bandwidth_mode"
     }
 }

@@ -6,6 +6,10 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.scrcpy.remote.R
 import com.scrcpy.remote.adb.AdbDeviceConnection
+import com.scrcpy.remote.adb.AdbQrPairing
+import com.scrcpy.remote.adb.AdbServiceKind
+import com.scrcpy.remote.adb.LanAdbService
+import com.scrcpy.remote.adb.NsdAdbBrowser
 import com.scrcpy.remote.data.DeviceRepository
 import com.scrcpy.remote.data.DeviceMirroringSettings
 import com.scrcpy.remote.data.MirrorSettings
@@ -32,9 +36,11 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 sealed interface PairingState {
     data object Idle : PairingState
@@ -154,6 +160,13 @@ class MainViewModel @JvmOverloads constructor(
     val pairingState: StateFlow<PairingState> = _pairingState.asStateFlow()
     private var pairingJob: Job? = null
     private var pairingRequestId = 0L
+
+    private val browser = NsdAdbBrowser(application)
+    val discoveredServices: StateFlow<List<LanAdbService>> = browser.services
+
+    fun startDiscovery() = browser.start()
+
+    fun stopDiscovery() = browser.stop()
 
     private val _shareIngest = MutableStateFlow<ShareIngest?>(null)
     private var shareSerial = 0L
@@ -397,60 +410,92 @@ class MainViewModel @JvmOverloads constructor(
         val requestId = ++pairingRequestId
         _pairingState.value = PairingState.Pairing
         pairingJob = viewModelScope.launch {
-            try {
-                withContext(Dispatchers.IO) {
+            runPairing(requestId, host, port, code)
+        }
+    }
+
+    /** Pairs via a Wireless Debugging QR payload by resolving its mDNS pairing service on the LAN. */
+    fun pairWithQr(qr: AdbQrPairing) {
+        if (pairingJob?.isCompleted == false) {
+            if (pairingJob?.isCancelled == true) {
+                _pairingState.value = PairingState.Failure(getApplication<Application>().getString(R.string.pair_still_finishing))
+            }
+            return
+        }
+        val requestId = ++pairingRequestId
+        _pairingState.value = PairingState.Pairing
+        browser.start()
+        pairingJob = viewModelScope.launch {
+            val match = withTimeoutOrNull(QR_DISCOVERY_TIMEOUT_MS) {
+                discoveredServices.first { list ->
+                    list.any { it.kind == AdbServiceKind.PAIRING && it.serviceName.equals(qr.serviceName, ignoreCase = true) }
+                }.first { it.kind == AdbServiceKind.PAIRING && it.serviceName.equals(qr.serviceName, ignoreCase = true) }
+            }
+            if (requestId != pairingRequestId) return@launch
+            if (match == null) {
+                _pairingState.value = PairingState.Failure(
+                    "Could not find ${qr.serviceName} on this Wi-Fi network. Keep the Wireless debugging QR code open.",
+                )
+                return@launch
+            }
+            runPairing(requestId, match.host, match.port, qr.password)
+        }
+    }
+
+    private suspend fun runPairing(requestId: Long, host: String, port: Int, code: String) {
+        try {
+            withContext(Dispatchers.IO) {
+                currentCoroutineContext().ensureActive()
+                val manager = AdbDeviceConnection.create(getApplication())
+                var pairingFailure: Exception? = null
+                try {
                     currentCoroutineContext().ensureActive()
-                    val manager = AdbDeviceConnection.create(getApplication())
-                    var pairingFailure: Exception? = null
+                    // The library's own socket timeouts bound each step; this bounds the whole
+                    // attempt so a stalled port cannot wedge pairing (pair() holds the manager's lock).
+                    val paired = com.scrcpy.remote.adb.DeadlineCall.within(
+                        timeoutMillis = PAIRING_TIMEOUT_MS,
+                        name = "adb-pairing",
+                        message = "Pairing did not finish within ${PAIRING_TIMEOUT_MS / 1000} s",
+                        dispose = { _: Boolean -> },
+                    ) { manager.pair(host, port, code) }
+                    if (!paired) {
+                        throw PairingRejectedException()
+                    }
+                    currentCoroutineContext().ensureActive()
+                } catch (e: Exception) {
+                    pairingFailure = e
+                    throw e
+                } finally {
+                    // close() also destroys identity; disconnect() only releases transport.
                     try {
-                        currentCoroutineContext().ensureActive()
-                        // The library's own socket timeouts bound each step; this bounds the whole
-                        // attempt so a stalled port cannot wedge pairing (pair() holds the manager's lock).
-                        val paired = com.scrcpy.remote.adb.DeadlineCall.within(
-                            timeoutMillis = PAIRING_TIMEOUT_MS,
-                            name = "adb-pairing",
-                            message = "Pairing did not finish within ${PAIRING_TIMEOUT_MS / 1000} s",
-                            dispose = { _: Boolean -> },
-                        ) { manager.pair(host, port, code) }
-                        if (!paired) {
-                            throw PairingRejectedException()
-                        }
-                        currentCoroutineContext().ensureActive()
-                    } catch (e: Exception) {
-                        pairingFailure = e
-                        throw e
-                    } finally {
-                        // close() also destroys identity; disconnect() only releases transport.
-                        try {
-                            manager.disconnect()
-                        } catch (e: IOException) {
-                            val original = pairingFailure
-                            if (original != null) {
-                                original.addSuppressed(e)
-                            } else {
-                                // Pairing already succeeded; a failed transport release is not a failure.
-                                Log.w(TAG, "Disconnect after successful pairing failed", e)
-                            }
+                        manager.disconnect()
+                    } catch (e: IOException) {
+                        val original = pairingFailure
+                        if (original != null) {
+                            original.addSuppressed(e)
+                        } else {
+                            // Pairing already succeeded; a failed transport release is not a failure.
+                            Log.w(TAG, "Disconnect after successful pairing failed", e)
                         }
                     }
                 }
-                currentCoroutineContext().ensureActive()
-                if (requestId == pairingRequestId) {
-                    _pairingState.value = PairingState.Success(
-                        getApplication<Application>().getString(R.string.pair_success, host),
-                    )
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.e(TAG, "Pairing failed", e)
-                if (requestId == pairingRequestId) {
-                    _pairingState.value = PairingState.Failure(
-                        getApplication<Application>().getString(
-                            if (e is PairingRejectedException) R.string.pair_rejected else R.string.pair_failed,
-                        ),
-                    )
-                }
+            }
+            currentCoroutineContext().ensureActive()
+            if (requestId == pairingRequestId) {
+                _pairingState.value = PairingState.Success(
+                    getApplication<Application>().getString(R.string.pair_success, host),
+                )
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e(TAG, "Pairing failed", e)
+            if (requestId == pairingRequestId) {
+                _pairingState.value = PairingState.Failure(
+                    getApplication<Application>().getString(
+                        if (e is PairingRejectedException) R.string.pair_rejected else R.string.pair_failed,
+                    ),
+                )
             }
         }
     }
@@ -473,6 +518,7 @@ class MainViewModel @JvmOverloads constructor(
         _recentlyRemoved.value = null
         (_shareIngest.value as? ShareIngest.Ready)?.let { ShareCache.discard(it.path) }
         _shareIngest.value = null
+        browser.stop()
         resetPairingState()
         super.onCleared()
     }
@@ -480,5 +526,6 @@ class MainViewModel @JvmOverloads constructor(
     private companion object {
         const val TAG = "MainViewModel"
         const val PAIRING_TIMEOUT_MS = 30_000L
+        const val QR_DISCOVERY_TIMEOUT_MS = 120_000L
     }
 }

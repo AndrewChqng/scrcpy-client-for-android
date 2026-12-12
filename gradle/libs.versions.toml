@@ -18,6 +18,7 @@ r8 = "9.4.17"
 wearCompose = "1.4.1"
 shizuku = "13.1.5"
 playServicesWearable = "18.2.0"
+zxing = "3.5.3"
 
 [libraries]
 android-r8 = { group = "com.android.tools", name = "r8", version.ref = "r8" }
@@ -46,6 +47,7 @@ androidx-wear-compose-foundation = { group = "androidx.wear.compose", name = "co
 shizuku-api = { group = "dev.rikka.shizuku", name = "api", version.ref = "shizuku" }
 shizuku-provider = { group = "dev.rikka.shizuku", name = "provider", version.ref = "shizuku" }
 play-services-wearable = { group = "com.google.android.gms", name = "play-services-wearable", version.ref = "playServicesWearable" }
+zxing-core = { group = "com.google.zxing", name = "core", version.ref = "zxing" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

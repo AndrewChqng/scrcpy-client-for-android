@@ -211,6 +211,6 @@ class PrivilegeBackend(private val context: Context) {
 
     companion object {
         private const val TAG = "PrivilegeBackend"
-        private const val REMOTE_SERVER_JAR = "/data/local/tmp/scrcpy-watch-server-v5.0.1.jar"
+        private const val REMOTE_SERVER_JAR = "/data/local/tmp/scrcpy-watch-server-v5.1.jar"
     }
 }

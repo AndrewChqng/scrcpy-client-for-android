@@ -13,6 +13,7 @@ class DirectBridgeProtocolTest {
             maxFps = 30,
             videoCodec = VideoCodec.H264,
             keepActive = true,
+            videoCodecOptions = "bitrate-mode=2,i-frame-interval=10,max-bframes=0,low-latency=1,priority=0",
         )
         val line = DirectBridgeProtocol.formatVideoLine("abc12345", options)
         val parsed = DirectBridgeProtocol.parseLine(line)
@@ -25,6 +26,7 @@ class DirectBridgeProtocolTest {
                 maxFps = 30,
                 videoCodec = VideoCodec.H264,
                 keepActive = true,
+                videoCodecOptions = "bitrate-mode=2,i-frame-interval=10,max-bframes=0,low-latency=1,priority=0",
             ),
             parsed,
         )
@@ -87,5 +89,6 @@ class DirectBridgeProtocolTest {
         assertNull(DirectBridgeProtocol.parseLine("VIDEO tok max_size=notanint"))
         assertNull(DirectBridgeProtocol.parseLine("VIDEO tok wm_size=1080x1080;rm"))
         assertNull(DirectBridgeProtocol.parseLine("VIDEO tok new_display=bad"))
+        assertNull(DirectBridgeProtocol.parseLine("VIDEO tok video_codec_options=bad;cmd"))
     }
 }

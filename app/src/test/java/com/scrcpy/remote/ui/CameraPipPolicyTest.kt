@@ -87,7 +87,8 @@ class CameraPipPolicyTest {
         assertTrue(mirror.contains("smallestScreenSize"))
         assertEquals(1, "supportsPictureInPicture".toRegex().findAll(manifest).count())
         assertFalse(manifest.contains("android.permission.SYSTEM_ALERT_WINDOW"))
-        assertFalse(manifest.contains("android.permission.CAMERA"))
+        // CAMERA permission is declared solely for optional QR code scanning (android.hardware.camera required="false").
+        assertTrue(manifest.contains("android:name=\"android.hardware.camera\" android:required=\"false\""))
     }
 
     @Test fun homeDoesNotBecomeAnImplicitPipRequest() {

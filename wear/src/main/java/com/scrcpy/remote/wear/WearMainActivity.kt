@@ -216,6 +216,8 @@ class WearMainActivity : ComponentActivity() {
                         onCycleCodec = { viewModel.cycleCodec() },
                         onSetCodec = { viewModel.setCodec(it) },
                         onCycleDisplayMode = { viewModel.cycleDisplayMode() },
+                        onApplyBluetoothPreset = { viewModel.applyBluetoothPreset() },
+                        onToggleLowBandwidthMode = { viewModel.toggleLowBandwidthMode() },
                         onResetDefaults = { viewModel.resetStreamConfig() },
                         onBack = { screen = WearScreen.Home },
                     )
@@ -234,6 +236,8 @@ class WearMainActivity : ComponentActivity() {
                         onCycleCodec = { viewModel.cycleCodec() },
                         onSetCodec = { viewModel.setCodec(it) },
                         onCycleDisplayMode = { viewModel.cycleDisplayMode() },
+                        onApplyBluetoothPreset = { viewModel.applyBluetoothPreset(it) },
+                        onToggleLowBandwidthMode = { viewModel.toggleLowBandwidthMode() },
                         onResetDefaults = { viewModel.resetStreamConfig() },
                         onConfirmConnect = { result ->
                             viewModel.clearProbe()
@@ -505,6 +509,8 @@ private fun WearDeviceCheckScreen(
     onCycleCodec: () -> Unit,
     onSetCodec: (com.scrcpy.remote.scrcpy.VideoCodec) -> Unit,
     onCycleDisplayMode: () -> Unit,
+    onApplyBluetoothPreset: (DeviceProbeResult) -> Unit,
+    onToggleLowBandwidthMode: () -> Unit,
     onResetDefaults: () -> Unit,
     onConfirmConnect: (DeviceProbeResult) -> Unit,
     onBack: () -> Unit,
@@ -569,6 +575,8 @@ private fun WearDeviceCheckScreen(
                 onCycleCodec = onCycleCodec,
                 onSetCodec = onSetCodec,
                 onCycleDisplayMode = onCycleDisplayMode,
+                onApplyBluetoothPreset = { onApplyBluetoothPreset(probeState.result) },
+                onToggleLowBandwidthMode = onToggleLowBandwidthMode,
                 onResetDefaults = onResetDefaults,
                 onConfirmConnect = { onConfirmConnect(probeState.result) },
                 onBack = onBack,
@@ -590,6 +598,8 @@ private fun WearStreamSettingsScreen(
     onCycleCodec: () -> Unit,
     onSetCodec: (com.scrcpy.remote.scrcpy.VideoCodec) -> Unit,
     onCycleDisplayMode: () -> Unit,
+    onApplyBluetoothPreset: () -> Unit,
+    onToggleLowBandwidthMode: () -> Unit,
     onResetDefaults: () -> Unit,
     onConfirmConnect: (() -> Unit)? = null,
     onBack: () -> Unit,
@@ -729,6 +739,46 @@ private fun WearStreamSettingsScreen(
                         label = { Text("Screen Ratio") },
                         secondaryLabel = { Text(ratioDetail, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         icon = { Icon(Icons.Default.AspectRatio, contentDescription = null) },
+                        colors = ChipDefaults.secondaryChipColors(),
+                    )
+                }
+                item {
+                    Chip(
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = onApplyBluetoothPreset,
+                        label = { Text("Bluetooth Preset") },
+                        secondaryLabel = {
+                            Text(
+                                text = if (config.lowBandwidthMode) {
+                                    "Active · 640p · 600k · 20fps"
+                                } else {
+                                    "640p · 600k · 20fps · CBR"
+                                },
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        },
+                        icon = { Icon(Icons.Default.Speed, contentDescription = null) },
+                        colors = if (config.lowBandwidthMode) {
+                            ChipDefaults.primaryChipColors()
+                        } else {
+                            ChipDefaults.secondaryChipColors()
+                        },
+                    )
+                }
+                item {
+                    Chip(
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = onToggleLowBandwidthMode,
+                        label = { Text("BT Encoder Tuning") },
+                        secondaryLabel = {
+                            Text(
+                                text = if (config.lowBandwidthMode) "On (CBR · low-latency)" else "Off (default)",
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        },
+                        icon = { Icon(Icons.Default.Tune, contentDescription = null) },
                         colors = ChipDefaults.secondaryChipColors(),
                     )
                 }

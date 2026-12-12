@@ -215,7 +215,9 @@ class ScrcpyTcpBridge(
                 add("video_bit_rate=${cmd.bitRate}")
                 add("max_fps=${cmd.maxFps}")
                 add("video_codec=${cmd.videoCodec.serverValue}")
+                cmd.videoCodecOptions?.let { add("video_codec_options=$it") }
                 add("keep_active=${cmd.keepActive}")
+                add("clipboard_autosync=false")
                 if (cmd.newDisplay != null) {
                     add("new_display=${cmd.newDisplay}")
                     add("display_ime_policy=local")

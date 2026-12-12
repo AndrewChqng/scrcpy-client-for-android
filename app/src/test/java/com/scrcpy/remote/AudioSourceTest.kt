@@ -20,9 +20,9 @@ class AudioSourceTest {
     @Test fun everySourceIsNamedByEveryBundledServer() {
         for (server in ScrcpyServerVersion.entries) {
             val assetFile = listOf(
-                "src/main/assets/${server.assetName}",
-                "../core/src/main/assets/${server.assetName}",
-                "core/src/main/assets/${server.assetName}",
+                "build/generated/scrcpy-assets/${server.assetName}",
+                "../core/build/generated/scrcpy-assets/${server.assetName}",
+                "core/build/generated/scrcpy-assets/${server.assetName}",
             ).map(::File).first { it.exists() }
             val dex = ZipFile(assetFile).use { zip ->
                 zip.getInputStream(zip.getEntry("classes.dex")).readBytes()
@@ -35,12 +35,12 @@ class AudioSourceTest {
     }
 
     @Test fun allSourcesRemainAvailableAfterLegacySettingsMigration() {
-        for (token in listOf("4.1", "5.0", "V4_1", "V5_0", "5.0.1")) {
+        for (token in listOf("4.1", "5.0", "V4_1", "V5_0", "5.0.1", "5.1")) {
             for (source in AudioSource.entries) {
                 val decoded = SettingsCodec.decodeSettings("""{"serverVersion":"$token","audioSource":"${source.name}"}""")
                 assertTrue(decoded.issues.isEmpty())
                 assertEquals(source, decoded.value.audioSource)
-                assertEquals("5.0.1", decoded.value.toOptions().toServerArgs().first())
+                assertEquals("5.1", decoded.value.toOptions().toServerArgs().first())
             }
         }
     }
