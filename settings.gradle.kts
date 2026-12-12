@@ -28,5 +28,8 @@ dependencyResolutionManagement {
 
 rootProject.name = "ScrcpyRemote"
 include(":app")
+include(":core")
+include(":wear")
+include(":companion")
 include(":libadb")
 project(":libadb").projectDir = file("third_party").resolve("libadb")

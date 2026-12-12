@@ -1,7 +1,7 @@
 package com.scrcpy.remote
 
 import android.content.pm.ServiceInfo
-import com.scrcpy.remote.R
+import com.scrcpy.remote.core.R
 import com.scrcpy.remote.session.SessionHold
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -165,10 +165,10 @@ class SessionHoldTest {
     fun aNamedTransferSaysWhatItIsDoingRatherThanThatItConnected() {
         // A share holds the process before anything has connected, and can fail to.
         for (hold in listOf(SessionHold.TRANSFER, SessionHold.TRANSFER_WITH_AUDIO)) {
-            org.junit.Assert.assertEquals(hold.name, com.scrcpy.remote.R.string.transfer_notification_device, hold.namedNotificationText())
+            org.junit.Assert.assertEquals(hold.name, com.scrcpy.remote.core.R.string.transfer_notification_device, hold.namedNotificationText())
         }
         for (hold in listOf(SessionHold.CONNECTED, SessionHold.AUDIO)) {
-            org.junit.Assert.assertEquals(hold.name, com.scrcpy.remote.R.string.background_notification_device, hold.namedNotificationText())
+            org.junit.Assert.assertEquals(hold.name, com.scrcpy.remote.core.R.string.background_notification_device, hold.namedNotificationText())
         }
     }
 }

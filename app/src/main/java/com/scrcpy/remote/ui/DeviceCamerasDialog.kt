@@ -106,8 +106,9 @@ internal fun DeviceCamerasDialog(
                     }
                 }
                 // A refresh that failed keeps the list it had, with the reason above it.
-                if (state.loaded && state.error != null) item {
-                    Text(state.error, style = MaterialTheme.typography.bodySmall,
+                val error = state.error
+                if (state.loaded && error != null) item {
+                    Text(error, style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error)
                 }
                 when {
@@ -123,12 +124,12 @@ internal fun DeviceCamerasDialog(
                         }
                     }
 
-                    state.error != null && !state.loaded -> item {
+                    error != null && !state.loaded -> item {
                         Column(
                             Modifier.padding(top = 8.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            Text(state.error, style = MaterialTheme.typography.bodyMedium)
+                            Text(error, style = MaterialTheme.typography.bodyMedium)
                             TextButton(onClick = onRetry, modifier = Modifier.heightIn(min = 48.dp)) {
                                 Text(stringResource(R.string.apps_retry))
                             }

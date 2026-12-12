@@ -1,5 +1,7 @@
 package com.scrcpy.remote
 
+import com.scrcpy.remote.core.R
+
 import com.scrcpy.remote.AppBundleTest.Companion.fixtureFile
 import com.scrcpy.remote.session.ApkInstall
 import com.scrcpy.remote.session.AppBundle

@@ -19,7 +19,12 @@ class AudioSourceTest {
     /** Every value the app sends must be one the bundled server's own AudioSource enum names. */
     @Test fun everySourceIsNamedByEveryBundledServer() {
         for (server in ScrcpyServerVersion.entries) {
-            val dex = ZipFile(File("src/main/assets/${server.assetName}")).use { zip ->
+            val assetFile = listOf(
+                "src/main/assets/${server.assetName}",
+                "../core/src/main/assets/${server.assetName}",
+                "core/src/main/assets/${server.assetName}",
+            ).map(::File).first { it.exists() }
+            val dex = ZipFile(assetFile).use { zip ->
                 zip.getInputStream(zip.getEntry("classes.dex")).readBytes()
             }
             val text = String(dex, Charsets.ISO_8859_1)

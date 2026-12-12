@@ -372,7 +372,7 @@ class MainActivity : ComponentActivity() {
                     AlertDialog(
                         onDismissRequest = { invalidShare = false },
                         title = { Text(stringResource(R.string.share_pick_device)) },
-                        text = { Text(stringResource(R.string.send_file_unreadable)) },
+                        text = { Text(stringResource(com.scrcpy.remote.core.R.string.send_file_unreadable)) },
                         confirmButton = {
                             TextButton(onClick = { invalidShare = false }) {
                                 Text(stringResource(R.string.close))

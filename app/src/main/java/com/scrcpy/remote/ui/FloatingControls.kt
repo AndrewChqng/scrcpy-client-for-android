@@ -1289,7 +1289,7 @@ private fun CaptureControls(actions: MirrorActions, onInteraction: () -> Unit) {
         ) { onInteraction(); actions.onToggleRecording() }
         PanelTile(
             icon = Icons.Default.DriveFolderUpload,
-            description = stringResource(if (actions.sendFileBusy) R.string.send_file_busy else R.string.control_send_file),
+            description = stringResource(if (actions.sendFileBusy) com.scrcpy.remote.core.R.string.send_file_busy else R.string.control_send_file),
             label = stringResource(R.string.release_control_send_file),
             enabled = !actions.sendFileBusy,
         ) { onInteraction(); actions.onSendFile() }

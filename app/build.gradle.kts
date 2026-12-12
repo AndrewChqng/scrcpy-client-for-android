@@ -105,7 +105,7 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.scrcpy.remote"
+        applicationId = "com.andrewchqng.scrcpyremote"
         minSdk = 26
         targetSdk = 36
         versionCode = 86
@@ -249,6 +249,8 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.serialization.json)
 
+    // Shared scrcpy, ADB, and session core
+    implementation(project(":core"))
     // ADB client stack: RSA/TLS transport, A_STLS upgrade and SPAKE2 wireless-debugging pairing.
     implementation(project(":libadb"))
     implementation(libs.conscrypt.android)

@@ -85,7 +85,7 @@ internal fun DeviceDisplaysDialog(
                                 Text(
                                     stringResource(when {
                                         recording -> R.string.desktop_recording_paused
-                                        desktopResizing -> R.string.desktop_recording_wait
+                                        desktopResizing -> com.scrcpy.remote.core.R.string.desktop_recording_wait
                                         else -> R.string.desktop_active
                                     }),
                                     style = MaterialTheme.typography.bodySmall,
@@ -104,8 +104,8 @@ internal fun DeviceDisplaysDialog(
                     }
                 }
                 val note = when {
-                    recording -> R.string.desktop_stop_recording
-                    virtualDisplayActive && sessionOnly -> R.string.desktop_return_primary
+                    recording -> com.scrcpy.remote.core.R.string.desktop_stop_recording
+                    virtualDisplayActive && sessionOnly -> com.scrcpy.remote.core.R.string.desktop_return_primary
                     sessionOnly -> R.string.desktop_session_display
                     virtualDisplayActive -> R.string.displays_virtual_active
                     onSelect == null -> R.string.displays_needs_saved_device
@@ -123,8 +123,9 @@ internal fun DeviceDisplaysDialog(
                     }
                 }
                 // A refresh that failed keeps the list it had, with the reason above it.
-                if (state.loaded && state.error != null) item {
-                    Text(state.error, style = MaterialTheme.typography.bodySmall,
+                val error = state.error
+                if (state.loaded && error != null) item {
+                    Text(error, style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error)
                 }
                 when {
@@ -140,12 +141,12 @@ internal fun DeviceDisplaysDialog(
                         }
                     }
 
-                    state.error != null && !state.loaded -> item {
+                    error != null && !state.loaded -> item {
                         Column(
                             Modifier.padding(top = 8.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            Text(state.error, style = MaterialTheme.typography.bodyMedium)
+                            Text(error, style = MaterialTheme.typography.bodyMedium)
                             TextButton(onClick = onRetry, modifier = Modifier.heightIn(min = 48.dp)) {
                                 Text(stringResource(R.string.apps_retry))
                             }

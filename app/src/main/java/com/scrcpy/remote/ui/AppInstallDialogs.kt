@@ -168,7 +168,7 @@ internal fun AppInstallOutcomeDialog(
                     ApkInstall.Result.Installed ->
                         Text(stringResource(R.string.install_done_message, outcome.name))
                     ApkInstall.Result.Unconfirmed ->
-                        Text(stringResource(R.string.install_unconfirmed, outcome.name))
+                        Text(stringResource(com.scrcpy.remote.core.R.string.install_unconfirmed, outcome.name))
                     is ApkInstall.Result.Refused -> {
                         Text(stringResource(R.string.install_failed_message, outcome.name),
                             style = MaterialTheme.typography.bodyMedium)

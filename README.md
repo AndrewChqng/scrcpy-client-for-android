@@ -32,6 +32,20 @@ Powered by the official unmodified [scrcpy](https://github.com/Genymobile/scrcpy
 - **Diagnostics & Connection Health:** Step-by-step connection checkup with per-stage timing, per-device connection failure history, live FPS / bitrate / socket-to-surface p50 & p95 client latency telemetry, and 60-second quality trend sparklines.
 - **Portable Backups & Deep Links:** Versioned JSON profile export/import with conflict previews and 5-snapshot local rollback history, home-screen pinned shortcuts, and validated `scrcpy://` connection links.
 
+## Wear OS Watch Client (`:wear`) & Companion Host (`:companion`)
+
+This repository also includes a standalone Wear OS port (`:wear`, `com.andrewchqng.scrcpywatch`) and an optional phone companion host (`:companion`, `com.andrewchqng.scrcpywatch`) backed by a shared `:core` library:
+
+- **Pairing-Free Connection:** Run **Scrcpy Watch Host** (`:companion`) on your phone using **Shizuku** or **Root (`su`)** to bridge `scrcpy-server` directly over LAN TCP (`_scrcpy-watch._tcp.`) or **Wear OS Data Layer** (`MessageClient` wake + `ChannelClient` Bluetooth fallback when away from Wi-Fi). Standard ADB/TCP and Wireless Debugging pairing are also supported directly from the watch.
+- **Pre-Connect Capability Probe:** Selecting a device on the watch confirms connectivity, queries the phone's screen resolution and available video encoders, and opens **Stream Settings** filtered to mutually supported codecs (showing phone HW/SW encode and watch HW/SW decode status).
+- **Watch-First Controls & Tuning:** Pinch-to-zoom, rotary crown scrolling (or vertical panning when zoomed), **Screen Ratio** physical resize (`1:1` / `3:4` with automatic `wm size reset` on disconnect), long-press granular sliders (`640p–1600p`, `100 kbps–16 Mbps`, `15–60 fps`, audio off), and a 3-dots overlay with live FPS/bitrate/latency stats.
+
+Build the release APKs:
+
+```bash
+./gradlew :wear:assembleRelease :companion:assembleRelease :app:assembleLocalRelease
+```
+
 ## Documentation
 
 - [Documentation Index](docs/README.md)

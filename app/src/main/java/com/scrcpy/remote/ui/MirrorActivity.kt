@@ -904,7 +904,7 @@ private fun MirrorScreen(
     val desktopResizing by viewModel.desktopResizing.collectAsState()
     val finishedRecording by viewModel.finishedRecording.collectAsState()
     val recordingStarted = stringResource(R.string.recording_started)
-    val recordingWithSound = stringResource(R.string.recording_started_with_sound)
+    val recordingWithSound = stringResource(com.scrcpy.remote.core.R.string.recording_started_with_sound)
     val recordingSoundOff = stringResource(R.string.recording_started_sound_off)
     val recordingNoSound = stringResource(R.string.recording_started_no_sound)
     // The codec of a session whose sound an MP4 cannot hold, while the user decides what to do.
@@ -1342,7 +1342,7 @@ private fun MirrorScreen(
                     Text(stringResource(R.string.recording_save_message,
                         FileTransfers.formatSize(file.length())))
                     if (recordingSaveInProgress) {
-                        Text(stringResource(R.string.recording_export_in_progress))
+                        Text(stringResource(com.scrcpy.remote.core.R.string.recording_export_in_progress))
                     }
                     // Sharing is offered beside saving rather than after it: sending a clip to
                     // someone is at least as common as filing it, and going through the picker

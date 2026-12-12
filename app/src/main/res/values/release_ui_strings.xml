@@ -43,9 +43,6 @@
     <string name="release_connection_failed">Could not connect</string>
     <string name="release_connection_check">Check the address, wireless debugging, and that both devices can reach each other.</string>
     <string name="setting_preset">Responsiveness</string>
-    <string name="setting_preset_responsive">Most responsive</string>
-    <string name="setting_preset_balanced">Balanced</string>
-    <string name="setting_preset_quality">Best picture</string>
     <string name="setting_preset_help">A smaller picture reaches you sooner. Pick a lower setting if the mirror feels behind your finger.</string>
     <string name="setting_preset_custom">Custom, from the sliders below. A smaller picture reaches you sooner.</string>
     <string name="view_zoom_section">This screen</string>

@@ -1,8 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <string name="audio_focus_resume">Audio muted because another app took audio focus. Tap the audio control to resume.</string>
-    <string name="audio_route_resume">Headphones disconnected. Audio stays muted until you resume it.</string>
-    <string name="audio_focus_denied">Audio focus is unavailable. Close the competing audio session, then tap the audio control to retry.</string>
     <!-- Carries three independent counts, so no single quantity can select a plural form. -->
     <string name="timing_audio_queue" tools:ignore="PluralsCandidate">Audio: queued %1$d ms, discarded %2$d frames, underruns %3$d</string>
     <string name="timing_output_queue">Audio output queue (estimate): %1$d ms</string>

@@ -26,7 +26,6 @@
     <string name="release_camera_light">Light</string>
     <string name="release_camera_in">Zoom in</string>
     <string name="release_camera_out">Zoom out</string>
-    <string name="cameras_list_failed">The device did not return its cameras.</string>
     <string name="cameras_saved">Camera saved for this device.</string>
     <string name="cameras_save_failed">Could not save the camera choice.</string>
     <string name="cameras_capture_heading">How to capture</string>

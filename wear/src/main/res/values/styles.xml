@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.ScrcpyRemote.Wear" parent="android:Theme.DeviceDefault">
+        <item name="android:windowBackground">@android:color/black</item>
+    </style>
+
+    <style name="Theme.ScrcpyRemote.Wear.Mirror" parent="Theme.ScrcpyRemote.Wear">
+        <item name="android:windowSwipeToDismiss">false</item>
+        <item name="android:windowFullscreen">true</item>
+    </style>
+</resources>

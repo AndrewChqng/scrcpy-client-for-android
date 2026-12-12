@@ -100,8 +100,9 @@ internal fun DeviceAppsDialog(
         text = {
             Column(Modifier.fillMaxWidth()) {
                 // A refresh that failed keeps the list it had, with the reason above it.
-                if (state.loaded && state.error != null) {
-                    Text(state.error, style = MaterialTheme.typography.bodySmall,
+                val error = state.error
+                if (state.loaded && error != null) {
+                    Text(error, style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error)
                 }
                 when {
@@ -120,8 +121,8 @@ internal fun DeviceAppsDialog(
                         }
                     }
 
-                    state.error != null && !state.loaded -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(state.error, style = MaterialTheme.typography.bodyMedium)
+                    error != null && !state.loaded -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(error, style = MaterialTheme.typography.bodyMedium)
                         TextButton(onClick = onRetry, modifier = Modifier.heightIn(min = 48.dp)) {
                             Text(stringResource(R.string.apps_retry))
                         }
