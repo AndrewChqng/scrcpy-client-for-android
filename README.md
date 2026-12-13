@@ -2,7 +2,7 @@
 
 An open-source Android client for low-latency screen mirroring, audio streaming, remote input, file transfer, and app management on another Android device over ADB/TCP and Android 11+ Wireless Debugging.
 
-Powered by the official unmodified [scrcpy](https://github.com/Genymobile/scrcpy) **5.0.1** server, Android `MediaCodec`, Jetpack Compose, and a hardened local `:libadb` transport stack (TLS 1.3 + BoringSSL-derived SPAKE2 pairing).
+Powered by the official unmodified [scrcpy](https://github.com/Genymobile/scrcpy) **5.1** server (built from the `third_party/scrcpy` submodule), Android `MediaCodec`, Jetpack Compose, and a hardened local `:libadb` transport stack (TLS 1.3 + BoringSSL-derived SPAKE2 pairing).
 
 - **Current version:** `3.5.7` (`versionCode` 86)
 - **Minimum Android version (controller):** Android 8.0 (API 26)
@@ -22,7 +22,7 @@ Powered by the official unmodified [scrcpy](https://github.com/Genymobile/scrcpy
 
 ## Highlights
 
-- **Wireless Debugging & ADB/TCP:** Built-in six-digit **SPAKE2 pairing** and TLS 1.3 connection support for Android 11+, automatic mDNS (`_adb-tls-connect._tcp`) port discovery when wireless debugging ports rotate, plus legacy TCP (`5555`) support on trusted local networks.
+- **Wireless Debugging, mDNS & QR Pairing:** Built-in six-digit **SPAKE2 pairing** and TLS 1.3 connection support for Android 11+, live LAN mDNS discovery (**Nearby devices** for `_adb-tls-connect._tcp` and `_adb-tls-pairing._tcp`), **QR Code Pairing** (**Show QR** for Android's Wireless Debugging scanner and **Scan QR** for `WIFI:T:ADB;...` or `scrcpy://` links), automatic port discovery when ports rotate, plus legacy TCP (`5555`) support on trusted local networks.
 - **Low-Latency Video & Picture-in-Picture:** Hardware `MediaCodec` decoding (`H.264`, `H.265`, `AV1`, `VP8`, `VP9`), unbuffered gesture dispatch, local up-to-8x magnification & two-finger pan, camera viewfinder mirroring with **Picture-in-Picture (PiP)**, virtual displays, and **Adaptive Desktop** (`flex_display` + live resize).
 - **Full Audio Pipeline (11 Sources):** `Opus`, `AAC`, `FLAC`, and raw `PCM` audio with selectable capture sources (`device`, `playback` with optional on-device duplication on Android 14+, `mic` presets, and call sources where permitted), optional background audio playback, and opt-in audio/video presentation-clock synchronization.
 - **Mid-Session Switching (`Picture & sound`):** Switch video codec, audio codec, or audio source on the fly with one reconnect and automatic rollback if a target encoder rejects the new configuration.
@@ -32,25 +32,25 @@ Powered by the official unmodified [scrcpy](https://github.com/Genymobile/scrcpy
 - **Diagnostics & Connection Health:** Step-by-step connection checkup with per-stage timing, per-device connection failure history, live FPS / bitrate / socket-to-surface p50 & p95 client latency telemetry, and 60-second quality trend sparklines.
 - **Portable Backups & Deep Links:** Versioned JSON profile export/import with conflict previews and 5-snapshot local rollback history, home-screen pinned shortcuts, and validated `scrcpy://` connection links.
 
-## Wear OS Watch Client (`:wear`) & Companion Host (`:companion`)
+## Wear OS Watch Client (`:wear`) & Built-in Watch Host
 
-This repository also includes a standalone Wear OS port (`:wear`, `com.andrewchqng.scrcpywatch`) and an optional phone companion host (`:companion`, `com.andrewchqng.scrcpywatch`) backed by a shared `:core` library:
+This repository also includes a standalone Wear OS client (`:wear`) and an integrated **Watch Host** inside `:app` (both sharing `com.andrewchqng.scrcpyremote` for Wear OS Data Layer authentication) backed by a shared `:core` library:
 
-- **Pairing-Free Connection:** Run **Scrcpy Watch Host** (`:companion`) on your phone using **Shizuku** or **Root (`su`)** to bridge `scrcpy-server` directly over LAN TCP (`_scrcpy-watch._tcp.`) or **Wear OS Data Layer** (`MessageClient` wake + `ChannelClient` Bluetooth fallback when away from Wi-Fi). Standard ADB/TCP and Wireless Debugging pairing are also supported directly from the watch.
+- **Pairing-Free Connection:** Toggle **Watch Host** directly from the main screen on your phone using **Shizuku** or **Root (`su`)** to bridge `scrcpy-server` over LAN TCP (`_scrcpy-watch._tcp.`) or **Wear OS Data Layer** (`MessageClient` wake + `ChannelClient` Bluetooth fallback when away from Wi-Fi). Standard ADB/TCP and Wireless Debugging pairing are also supported directly from the watch.
 - **Pre-Connect Capability Probe:** Selecting a device on the watch confirms connectivity, queries the phone's screen resolution and available video encoders, and opens **Stream Settings** filtered to mutually supported codecs (showing phone HW/SW encode and watch HW/SW decode status).
-- **Watch-First Controls & Tuning:** Pinch-to-zoom, rotary crown scrolling (or vertical panning when zoomed), **Screen Ratio** physical resize (`1:1` / `3:4` with automatic `wm size reset` on disconnect), long-press granular sliders (`640p–1600p`, `100 kbps–16 Mbps`, `15–60 fps`, audio off), and a 3-dots overlay with live FPS/bitrate/latency stats.
+- **Watch-First Controls & Bluetooth Preset:** Pinch-to-zoom, rotary crown scrolling (or vertical panning when zoomed), **Screen Ratio** physical resize (`1:1` / `3:4` with automatic `wm size reset` on disconnect), single-gesture **long-press & absolute-drag** sliders (`640p–1600p`, `100 kbps–16 Mbps`, `15–60 fps`, audio off, `clipboard_autosync=false`), a **Bluetooth Preset** (`640p · 600 kbps · 20 fps` with CBR low-latency `video_codec_options`), and a 3-dots overlay with live FPS/bitrate/latency stats.
 
-Build the release APKs:
+Build the local release APKs:
 
 ```bash
-./gradlew :wear:assembleRelease :companion:assembleRelease :app:assembleLocalRelease
+./gradlew :wear:assembleLocalRelease :app:assembleLocalRelease
 ```
 
 ## Documentation
 
 - [Documentation Index](docs/README.md)
 - [Changelog](CHANGELOG.md)
-- [scrcpy 5.0.1 Server Features & Option Mapping](docs/SCRCPY_FEATURES.md)
+- [scrcpy 5.1 Server Features & Option Mapping](docs/SCRCPY_FEATURES.md)
 - [Privacy Policy](app/src/main/assets/legal/privacy-policy.md) ([HTML](docs/privacy-policy.html))
 - [Third-Party Software Notices](THIRD_PARTY_NOTICES.md) & [Third-Party Sources](third_party/README.md)
 - [Contributing](CONTRIBUTING.md) · [Security Policy](SECURITY.md) · [License](LICENSE)
@@ -64,9 +64,9 @@ Only connect to devices you own or are explicitly authorized to control on a tru
 ### Android 11+ Wireless Debugging (Recommended, Encrypted)
 
 1. On the target Android device, enable **Developer options** and **Wireless debugging**.
-2. Tap **Pair device with pairing code** on the target device.
-3. In Scrcpy Android, tap **Pair new device** and enter the target's IP address, **pairing port**, and six-digit pairing code.
-4. Add the device using the main **connection port** shown on the target's Wireless debugging screen.
+2. Use **Show QR** (top bar or Pair dialog) to display an ADB pairing QR code and scan it from **Pair device with QR code** on the target device—or tap **Scan QR** to scan a target device's QR code / `scrcpy://` link.
+3. Alternatively, tap **Pair device with pairing code** and enter the IP address, **pairing port**, and six-digit code manually (or tap a discovered **Nearby devices (mDNS)** entry).
+4. Connect directly from **Nearby devices (mDNS)** or save the device using the main **connection port**.
 
 When Wireless debugging is toggled off and back on, Android assigns a new connection port. For saved non-`5555` endpoints, Scrcpy Android queries `_adb-tls-connect._tcp` over mDNS during reconnect/retry and adopts a replacement port only when a single unambiguous numeric IP matches the saved host.
 
@@ -108,7 +108,7 @@ Supported query parameters:
 | `stayAwake` | `true`, `false` | Keep target awake while charging |
 | `keepActive` | `true`, `false` | Periodically signal user activity without changing system settings |
 | `showTouches` | `true`, `false` | Show touch indicators on target screen |
-| `server` | `5.0.1` (legacy `4.1` / `5.0` tokens migrate to `5.0.1`) | Compatibility server parameter |
+| `server` | `5.1` (legacy `4.1` / `5.0` / `5.0.1` tokens migrate to `5.1`) | Compatibility server parameter |
 
 Unknown, duplicate, out-of-range, or conflicting parameters reject the entire link rather than silently ignoring fields.
 
@@ -203,3 +203,4 @@ With an Android 8.0+ (API 26–36) emulator or authorized test device connected:
 - **Zero Telemetry:** Scrcpy Android has no user accounts, analytics, crash-reporting SDKs, or ad networks. All screen, audio, input, clipboard, and file traffic flows directly between your controller device and the target device over your local connection.
 - **Project License:** Original code in this repository is licensed under the [Apache License 2.0](LICENSE).
 - **Third-Party Components:** Every bundled and runtime dependency is permissively licensed (`Apache-2.0`, `MIT`, `BSD-3-Clause`) and listed both in-app (**Settings -> App info -> Open-source licenses**) and in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+- **AI-Assisted Development:** The Wear OS client, integrated Watch Host, mDNS/QR pairing flows, and scrcpy `5.1` submodule integration were developed with assistance from **Antigravity (Google DeepMind)**. Experimental features (such as Wear Data Layer fallback and low-bandwidth encoder presets) are provided as-is—test carefully on your own devices.

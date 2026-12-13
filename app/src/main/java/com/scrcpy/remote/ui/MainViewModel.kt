@@ -5,9 +5,9 @@ import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.scrcpy.remote.R
-import com.scrcpy.remote.adb.AdbDeviceConnection
+import com.scrcpy.remote.adb.AdbPairingController
+import com.scrcpy.remote.adb.AdbPairingState
 import com.scrcpy.remote.adb.AdbQrPairing
-import com.scrcpy.remote.adb.AdbServiceKind
 import com.scrcpy.remote.adb.LanAdbService
 import com.scrcpy.remote.adb.NsdAdbBrowser
 import com.scrcpy.remote.data.DeviceRepository
@@ -40,14 +40,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 
-sealed interface PairingState {
-    data object Idle : PairingState
-    data object Pairing : PairingState
-    data class Success(val message: String) : PairingState
-    data class Failure(val message: String) : PairingState
-}
+typealias PairingState = AdbPairingState
 
 enum class MainMutationAction { SAVE_DEVICE, DELETE_DEVICE, FAVORITE, DEVICE_SETTINGS, DEFAULTS }
 
@@ -156,12 +150,9 @@ class MainViewModel @JvmOverloads constructor(
     private val _mutation = MutableStateFlow(MainMutationState())
     val mutation: StateFlow<MainMutationState> = _mutation.asStateFlow()
 
-    private val _pairingState = MutableStateFlow<PairingState>(PairingState.Idle)
-    val pairingState: StateFlow<PairingState> = _pairingState.asStateFlow()
-    private var pairingJob: Job? = null
-    private var pairingRequestId = 0L
-
     private val browser = NsdAdbBrowser(application)
+    private val pairingController = AdbPairingController(application, browser, viewModelScope)
+    val pairingState: StateFlow<PairingState> = pairingController.state
     val discoveredServices: StateFlow<List<LanAdbService>> = browser.services
 
     fun startDiscovery() = browser.start()
@@ -394,119 +385,13 @@ class MainViewModel @JvmOverloads constructor(
      * Pair device with pairing code.
      */
     fun pair(host: String, port: Int, code: String) {
-        // A canceled blocking pairing call may still be unwinding on IO. Do not overlap it.
-        if (pairingJob?.isCompleted == false) {
-            if (pairingJob?.isCancelled == true) {
-                _pairingState.value = PairingState.Failure(getApplication<Application>().getString(R.string.pair_still_finishing))
-            }
-            return
-        }
-        val invalid = SettingsValidation.endpointError(host, port)
-            ?: if (code.length != 6 || code.any { it !in '0'..'9' }) getApplication<Application>().getString(R.string.pair_code_six_digits) else null
-        if (invalid != null) {
-            _pairingState.value = PairingState.Failure(invalid)
-            return
-        }
-        val requestId = ++pairingRequestId
-        _pairingState.value = PairingState.Pairing
-        pairingJob = viewModelScope.launch {
-            runPairing(requestId, host, port, code)
-        }
+        pairingController.pair(host, port, code)
     }
 
     /** Pairs via a Wireless Debugging QR payload by resolving its mDNS pairing service on the LAN. */
-    fun pairWithQr(qr: AdbQrPairing) {
-        if (pairingJob?.isCompleted == false) {
-            if (pairingJob?.isCancelled == true) {
-                _pairingState.value = PairingState.Failure(getApplication<Application>().getString(R.string.pair_still_finishing))
-            }
-            return
-        }
-        val requestId = ++pairingRequestId
-        _pairingState.value = PairingState.Pairing
-        browser.start()
-        pairingJob = viewModelScope.launch {
-            val match = withTimeoutOrNull(QR_DISCOVERY_TIMEOUT_MS) {
-                discoveredServices.first { list ->
-                    list.any { it.kind == AdbServiceKind.PAIRING && it.serviceName.equals(qr.serviceName, ignoreCase = true) }
-                }.first { it.kind == AdbServiceKind.PAIRING && it.serviceName.equals(qr.serviceName, ignoreCase = true) }
-            }
-            if (requestId != pairingRequestId) return@launch
-            if (match == null) {
-                _pairingState.value = PairingState.Failure(
-                    "Could not find ${qr.serviceName} on this Wi-Fi network. Keep the Wireless debugging QR code open.",
-                )
-                return@launch
-            }
-            runPairing(requestId, match.host, match.port, qr.password)
-        }
-    }
+    fun pairWithQr(qr: AdbQrPairing) = pairingController.pairWithQr(qr)
 
-    private suspend fun runPairing(requestId: Long, host: String, port: Int, code: String) {
-        try {
-            withContext(Dispatchers.IO) {
-                currentCoroutineContext().ensureActive()
-                val manager = AdbDeviceConnection.create(getApplication())
-                var pairingFailure: Exception? = null
-                try {
-                    currentCoroutineContext().ensureActive()
-                    // The library's own socket timeouts bound each step; this bounds the whole
-                    // attempt so a stalled port cannot wedge pairing (pair() holds the manager's lock).
-                    val paired = com.scrcpy.remote.adb.DeadlineCall.within(
-                        timeoutMillis = PAIRING_TIMEOUT_MS,
-                        name = "adb-pairing",
-                        message = "Pairing did not finish within ${PAIRING_TIMEOUT_MS / 1000} s",
-                        dispose = { _: Boolean -> },
-                    ) { manager.pair(host, port, code) }
-                    if (!paired) {
-                        throw PairingRejectedException()
-                    }
-                    currentCoroutineContext().ensureActive()
-                } catch (e: Exception) {
-                    pairingFailure = e
-                    throw e
-                } finally {
-                    // close() also destroys identity; disconnect() only releases transport.
-                    try {
-                        manager.disconnect()
-                    } catch (e: IOException) {
-                        val original = pairingFailure
-                        if (original != null) {
-                            original.addSuppressed(e)
-                        } else {
-                            // Pairing already succeeded; a failed transport release is not a failure.
-                            Log.w(TAG, "Disconnect after successful pairing failed", e)
-                        }
-                    }
-                }
-            }
-            currentCoroutineContext().ensureActive()
-            if (requestId == pairingRequestId) {
-                _pairingState.value = PairingState.Success(
-                    getApplication<Application>().getString(R.string.pair_success, host),
-                )
-            }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Log.e(TAG, "Pairing failed", e)
-            if (requestId == pairingRequestId) {
-                _pairingState.value = PairingState.Failure(
-                    getApplication<Application>().getString(
-                        if (e is PairingRejectedException) R.string.pair_rejected else R.string.pair_failed,
-                    ),
-                )
-            }
-        }
-    }
-
-    private class PairingRejectedException : IOException("The device rejected the pairing request")
-
-    fun resetPairingState() {
-        pairingRequestId++
-        pairingJob?.cancel()
-        _pairingState.value = PairingState.Idle
-    }
+    fun resetPairingState() = pairingController.reset()
 
     override fun onCleared() {
         // Anything still waiting for a destination goes with the screen that was choosing one.
@@ -525,7 +410,5 @@ class MainViewModel @JvmOverloads constructor(
 
     private companion object {
         const val TAG = "MainViewModel"
-        const val PAIRING_TIMEOUT_MS = 30_000L
-        const val QR_DISCOVERY_TIMEOUT_MS = 120_000L
     }
 }

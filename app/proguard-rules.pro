@@ -32,3 +32,12 @@
 # Line numbers make obfuscated release stack traces usable.
 -keepattributes SourceFile,LineNumberTable
 -renamesourcefileattribute SourceFile
+
+# Shizuku UserService, AIDL binder, and su app_process entrypoint.
+-keep class com.scrcpy.remote.companion.ShizukuBridgeService { *; }
+-keep class com.scrcpy.remote.companion.IScrcpyBridge** { *; }
+-keep class com.scrcpy.remote.companion.RootBridgeMain {
+    public static void main(java.lang.String[]);
+}
+-keep class rikka.shizuku.** { *; }
+-dontwarn rikka.shizuku.**

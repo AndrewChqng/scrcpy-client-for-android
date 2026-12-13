@@ -8,21 +8,19 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
+val androidCompileSdk = rootProject.extra["androidCompileSdk"] as Int
+val androidPhoneMinSdk = rootProject.extra["androidPhoneMinSdk"] as Int
+val scrcpyServerVersion = rootProject.extra["scrcpyServerVersion"] as String
+val jvmTargetVersion = rootProject.extra["jvmTarget"] as String
+val javaVersion = JavaVersion.toVersion(jvmTargetVersion)
+
 // Only publication tasks require private signing material. Local builds use the machine's
 // existing Android debug keystore, never a generated replacement or a publication-key fallback.
-val keystoreProperties = Properties().apply {
-    val file = rootProject.file("keystore.properties")
-    if (file.exists()) file.inputStream().use { load(it) }
-}
-fun signingInput(key: String, env: String): String? =
-    keystoreProperties.getProperty(key)?.takeIf { it.isNotBlank() }
-        ?: providers.environmentVariable(env).orNull?.takeIf { it.isNotBlank() }
-
-val releaseStorePath = signingInput("storeFile", "SCRCPY_KEYSTORE")
+val releaseStorePath = (rootProject.extra["releaseStorePath"] as String).takeIf { it.isNotBlank() }
 val releaseStore = releaseStorePath?.let { rootProject.file(it) }
-val releaseStorePassword = signingInput("storePassword", "SCRCPY_KEYSTORE_PASSWORD")
-val releaseKeyAlias = signingInput("keyAlias", "SCRCPY_KEY_ALIAS")
-val releaseKeyPassword = signingInput("keyPassword", "SCRCPY_KEY_PASSWORD")
+val releaseStorePassword = (rootProject.extra["releaseStorePassword"] as String).takeIf { it.isNotBlank() }
+val releaseKeyAlias = (rootProject.extra["releaseKeyAlias"] as String).takeIf { it.isNotBlank() }
+val releaseKeyPassword = (rootProject.extra["releaseKeyPassword"] as String).takeIf { it.isNotBlank() }
 val missingSigningInputs = listOf(
     "storeFile / SCRCPY_KEYSTORE" to releaseStorePath,
     "storePassword / SCRCPY_KEYSTORE_PASSWORD" to releaseStorePassword,
@@ -102,11 +100,11 @@ val abiSplitsEnabled = providers.gradleProperty("abiSplits").map {
 
 android {
     namespace = "com.scrcpy.remote"
-    compileSdk = 36
+    compileSdk = androidCompileSdk
 
     defaultConfig {
         applicationId = "com.andrewchqng.scrcpyremote"
-        minSdk = 26
+        minSdk = androidPhoneMinSdk
         targetSdk = 36
         versionCode = 86
         versionName = "3.5.7"
@@ -156,20 +154,21 @@ android {
         // Dependency trust-manager and obsolete-SDK warnings stay visible in reports.
     }
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
+        sourceCompatibility = javaVersion
+        targetCompatibility = javaVersion
     }
 
     buildFeatures {
         compose = true
         buildConfig = true
+        aidl = true
     }
 
     androidResources {
         // The scrcpy server is a jar; make sure it is stored uncompressed-safe and never stripped.
         // aapt2 matches by file-name suffix, so the versioned asset name must be listed
         // (plain "scrcpy-server" never matched scrcpy-server-v5.1). Update with the bundled server.
-        noCompress += "scrcpy-server-v5.1"
+        noCompress += "scrcpy-server-v$scrcpyServerVersion"
     }
 
     packaging {
@@ -191,7 +190,7 @@ androidComponents {
 
 kotlin {
     compilerOptions {
-        jvmTarget = JvmTarget.JVM_17
+        jvmTarget = JvmTarget.fromTarget(jvmTargetVersion)
     }
 }
 
@@ -256,6 +255,14 @@ dependencies {
     implementation(libs.conscrypt.android)
     implementation(libs.bouncycastle.pkix)
     implementation(libs.zxing.core)
+    implementation(libs.shizuku.api)
+    implementation(libs.shizuku.provider)
+    implementation(libs.play.services.wearable)
+    constraints {
+        implementation("androidx.fragment:fragment:1.8.6") {
+            because("play-services-wearable transitively pulls in fragment 1.1.0, which triggers InvalidFragmentVersionForActivityResult lint")
+        }
+    }
 
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.test.runner)

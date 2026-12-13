@@ -4,10 +4,44 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+    <!-- Smartphone frame -->
     <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M40,30h28a5,5 0,0 1,5 5v38a5,5 0,0 1,-5 5h-28a5,5 0,0 1,-5 -5v-38a5,5 0,0 1,5 -5zM40,37v30h28v-30z" />
+        android:fillColor="#00000000"
+        android:pathData="M34,27h24a4,4 0,0 1,4 4v42a4,4 0,0 1,-4 4h-24a4,4 0,0 1,-4 -4v-42a4,4 0,0 1,4 -4z"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="3.5" />
+    <!-- Top speaker pill -->
     <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M50,45l12,7l-12,7z" />
+        android:fillColor="#99FFFFFF"
+        android:pathData="M42,31.5h8a1,1 0,0 1,0 2h-8a1,1 0,0 1,0 -2z" />
+    <!-- Wireless mirror arcs -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M53,36a7,7 0,0 1,7 7"
+        android:strokeColor="#FF2DD4BF"
+        android:strokeLineCap="round"
+        android:strokeWidth="2.6" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M53,31.5a11.5,11.5 0,0 1,11.5 11.5"
+        android:strokeColor="#FF2DD4BF"
+        android:strokeLineCap="round"
+        android:strokeWidth="2.6" />
+    <!-- Overlapping Wear OS watch dial -->
+    <path
+        android:fillColor="#FF112A3A"
+        android:pathData="M65,51a14,14 0,1 0,0.01 0z" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M65,51a14,14 0,1 0,0.01 0z"
+        android:strokeColor="#FF2DD4BF"
+        android:strokeWidth="3.5" />
+    <!-- Watch crown -->
+    <path
+        android:fillColor="#FF2DD4BF"
+        android:pathData="M79,62h3a1.5,1.5 0,0 1,1.5 1.5v3a1.5,1.5 0,0 1,-1.5 1.5h-3z" />
+    <!-- Play / mirror chevron inside watch dial -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M61,58.5l10.5,6.5l-10.5,6.5z" />
 </vector>

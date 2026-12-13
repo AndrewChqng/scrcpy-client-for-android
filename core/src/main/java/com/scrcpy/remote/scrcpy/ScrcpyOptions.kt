@@ -46,6 +46,7 @@ data class ScrcpyOptions(
      */
     val videoEncoder: String? = null,
     val videoCodecOptions: String? = null,
+    val cleanup: Boolean = true,
     /**
      * Capture a camera instead of the screen.
      *
@@ -153,6 +154,7 @@ data class ScrcpyOptions(
         if (powerOffOnClose) add("power_off_on_close=true")
         if (!powerOn) add("power_on=false")
         if (!clipboardAutosync) add("clipboard_autosync=false")
+        if (!cleanup) add("cleanup=false")
     }
 
     /** Full `shell:` command that launches the server on the device. */

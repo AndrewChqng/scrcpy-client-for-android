@@ -177,4 +177,10 @@
     <string name="transfer_notification_device">For %1$s: the connection stays open while a file is chosen and sent.</string>
     <string name="background_notification_stop">Disconnect</string>
     <string name="background_session_unavailable">Android refused to keep this session in the background. It will stop when the app is hidden.</string>
+    <string name="adb_pair_success">Paired with %1$s. Now connect using the port shown under Wireless debugging.</string>
+    <string name="adb_pair_failed">Pairing failed</string>
+    <string name="adb_pair_rejected">The device rejected the pairing request. Check the code and try again.</string>
+    <string name="adb_pair_code_six_digits">Pairing code must contain six digits (0\u20139).</string>
+    <string name="adb_pair_still_finishing">The previous pairing request is still finishing. Try again shortly.</string>
+    <string name="adb_pair_qr_not_found">Could not find %1$s on this Wi-Fi network. Keep the Wireless debugging QR code open.</string>
 </resources>

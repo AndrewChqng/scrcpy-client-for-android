@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.os.IBinder
 import android.os.ParcelFileDescriptor
 import android.util.Log
+import com.scrcpy.remote.BuildConfig
 import com.scrcpy.remote.scrcpy.ScrcpyServerVersion
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers

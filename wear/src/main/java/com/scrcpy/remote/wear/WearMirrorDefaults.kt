@@ -1,14 +1,11 @@
 package com.scrcpy.remote.wear
 
-import android.media.MediaCodecList
 import android.net.Uri
 import com.scrcpy.remote.data.MirrorSettings
 import com.scrcpy.remote.data.PlaybackSyncMode
-import com.scrcpy.remote.scrcpy.DirectBridgeProtocol
+import com.scrcpy.remote.scrcpy.ScrcpyDeepLinks
 import com.scrcpy.remote.scrcpy.ScrcpyCodecs
 import com.scrcpy.remote.scrcpy.VideoCodec
-import java.net.URI
-import java.net.URLDecoder
 
 data class WearConnectTarget(
     val host: String,
@@ -100,17 +97,10 @@ data class WearStreamConfig(
 }
 
 object WearMirrorDefaults {
-    const val DEFAULT_ADB_PORT = 5555
+    const val DEFAULT_ADB_PORT = ScrcpyDeepLinks.DEFAULT_ADB_PORT
 
     fun hasHardwareDecoder(codec: VideoCodec): Boolean {
-        val mime = ScrcpyCodecs.videoMimeType(codec)
-        return runCatching {
-            MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.any { info ->
-                !info.isEncoder &&
-                    info.isHardwareAccelerated &&
-                    info.supportedTypes.any { it.equals(mime, ignoreCase = true) }
-            }
-        }.getOrDefault(false)
+        return ScrcpyCodecs.hasHardwareDecoder(codec)
     }
 
     fun toMirrorSettings(config: WearStreamConfig = WearStreamConfig()): MirrorSettings = MirrorSettings(
@@ -137,26 +127,7 @@ object WearMirrorDefaults {
     fun parseConnectDeepLink(uri: Uri?): WearConnectTarget? = parseConnectDeepLink(uri?.toString())
 
     fun parseConnectDeepLink(rawUri: String?): WearConnectTarget? {
-        if (rawUri.isNullOrBlank()) return null
-        val parsed = runCatching { URI(rawUri) }.getOrNull() ?: return null
-        if (!parsed.scheme.equals("scrcpy", ignoreCase = true)) return null
-        val direct = parsed.host.equals("direct", ignoreCase = true)
-        val params = parsed.rawQuery.orEmpty().split('&')
-            .mapNotNull { pair ->
-                val idx = pair.indexOf('=')
-                if (idx <= 0) null
-                else URLDecoder.decode(pair.substring(0, idx), "UTF-8") to
-                    URLDecoder.decode(pair.substring(idx + 1), "UTF-8")
-            }
-            .toMap()
-        val hostParam = params["host"]?.trim()?.takeIf { it.isNotEmpty() } ?: return null
-        val portParam = params["port"]?.trim()
-        val defaultPort = if (direct) DirectBridgeProtocol.DEFAULT_PORT else DEFAULT_ADB_PORT
-        val port = if (portParam.isNullOrEmpty()) {
-            defaultPort
-        } else {
-            portParam.toIntOrNull()?.takeIf { it in 1..65535 } ?: return null
-        }
-        return WearConnectTarget(hostParam, port, directCompanion = direct)
+        val deepLink = ScrcpyDeepLinks.parse(rawUri) ?: return null
+        return WearConnectTarget(deepLink.host, deepLink.port, deepLink.direct)
     }
 }

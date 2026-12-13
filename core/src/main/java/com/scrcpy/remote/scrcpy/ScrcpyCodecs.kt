@@ -3,6 +3,7 @@ package com.scrcpy.remote.scrcpy
 import android.annotation.SuppressLint
 import android.media.MediaCodecList
 import android.media.MediaFormat
+import android.os.Build
 import androidx.annotation.StringRes
 import com.scrcpy.remote.core.R
 
@@ -29,6 +30,39 @@ object ScrcpyCodecs {
     const val AUDIO_AAC = 0x00616163
     const val AUDIO_FLAC = 0x666C6163
     const val AUDIO_RAW = 0x00726177
+
+    fun hasHardwareDecoder(codec: VideoCodec): Boolean {
+        val mime = videoMimeType(codec)
+        return mediaCodecInfos().any { info ->
+            !info.isEncoder &&
+                isHardwareCodec(info) &&
+                info.supportedTypes.any { it.equals(mime, ignoreCase = true) }
+        }
+    }
+
+    fun probeVideoEncoders(): List<ProbedCodec> {
+        val encoders = mediaCodecInfos().filter { it.isEncoder }
+        return listOf(VideoCodec.H264, VideoCodec.H265, VideoCodec.VP9, VideoCodec.AV1).mapNotNull { codec ->
+            val mime = videoMimeType(codec)
+            val matching = encoders.filter { info ->
+                info.supportedTypes.any { it.equals(mime, ignoreCase = true) }
+            }
+            if (matching.isEmpty()) null
+            else ProbedCodec(codec, matching.any(::isHardwareCodec))
+        }
+    }
+
+    private fun mediaCodecInfos() = runCatching {
+        MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.toList()
+    }.getOrDefault(emptyList())
+
+    private fun isHardwareCodec(info: android.media.MediaCodecInfo): Boolean =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            info.isHardwareAccelerated
+        } else {
+            !info.name.startsWith("OMX.google.", ignoreCase = true) &&
+                !info.name.startsWith("c2.android.", ignoreCase = true)
+        }
 
     fun videoMimeType(codecId: Int): String = when (codecId) {
         VIDEO_H264 -> MediaFormat.MIMETYPE_VIDEO_AVC

@@ -7,17 +7,37 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
+val androidCompileSdk = rootProject.extra["androidCompileSdk"] as Int
+val androidWearMinSdk = rootProject.extra["androidWearMinSdk"] as Int
+val scrcpyServerVersion = rootProject.extra["scrcpyServerVersion"] as String
+val jvmTargetVersion = rootProject.extra["jvmTarget"] as String
+val javaVersion = JavaVersion.toVersion(jvmTargetVersion)
+val releaseStorePath = (rootProject.extra["releaseStorePath"] as String).takeIf { it.isNotBlank() }
+val releaseStore = releaseStorePath?.let { rootProject.file(it) }
+val releaseStorePassword = (rootProject.extra["releaseStorePassword"] as String).takeIf { it.isNotBlank() }
+val releaseKeyAlias = (rootProject.extra["releaseKeyAlias"] as String).takeIf { it.isNotBlank() }
+val releaseKeyPassword = (rootProject.extra["releaseKeyPassword"] as String).takeIf { it.isNotBlank() }
+
 android {
     namespace = "com.scrcpy.remote.wear"
-    compileSdk = 36
+    compileSdk = androidCompileSdk
 
     defaultConfig {
-        applicationId = "com.andrewchqng.scrcpywatch"
-        minSdk = 30
+        applicationId = "com.andrewchqng.scrcpyremote"
+        minSdk = androidWearMinSdk
         targetSdk = 36
         versionCode = 1
         versionName = "1.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    signingConfigs {
+        create("release") {
+            storeFile = releaseStore
+            storePassword = releaseStorePassword
+            keyAlias = releaseKeyAlias
+            keyPassword = releaseKeyPassword
+        }
     }
 
     buildTypes {
@@ -25,7 +45,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("release")
         }
         create("localRelease") {
             initWith(getByName("release"))
@@ -35,8 +55,8 @@ android {
     }
 
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
+        sourceCompatibility = javaVersion
+        targetCompatibility = javaVersion
     }
 
     buildFeatures {
@@ -45,7 +65,7 @@ android {
     }
 
     androidResources {
-        noCompress += "scrcpy-server-v5.1"
+        noCompress += "scrcpy-server-v$scrcpyServerVersion"
     }
 
     packaging {
@@ -57,7 +77,7 @@ android {
 
 kotlin {
     compilerOptions {
-        jvmTarget = JvmTarget.JVM_17
+        jvmTarget = JvmTarget.fromTarget(jvmTargetVersion)
     }
 }
 
@@ -80,4 +100,10 @@ dependencies {
     implementation(libs.bouncycastle.pkix)
 
     testImplementation(libs.junit)
+}
+
+tasks.configureEach {
+    if (name in setOf("assembleRelease", "bundleRelease", "installRelease", "packageRelease")) {
+        dependsOn(":app:validatePublishableReleaseSigning")
+    }
 }

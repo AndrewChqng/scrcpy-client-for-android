@@ -4,7 +4,8 @@ import android.app.Application
 import android.content.Context
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.scrcpy.remote.adb.AdbDeviceConnection
+import com.scrcpy.remote.adb.AdbPairingController
+import com.scrcpy.remote.adb.AdbPairingState
 import com.scrcpy.remote.adb.LanAdbService
 import com.scrcpy.remote.adb.NsdAdbBrowser
 import com.scrcpy.remote.data.DeviceIcon
@@ -12,20 +13,12 @@ import com.scrcpy.remote.data.DeviceRepository
 import com.scrcpy.remote.data.SavedDevice
 import com.scrcpy.remote.data.sameEndpoint
 import com.scrcpy.remote.scrcpy.VideoCodec
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-
-sealed interface WearPairingState {
-    data object Idle : WearPairingState
-    data object Pairing : WearPairingState
-    data object Success : WearPairingState
-    data class Failure(val message: String) : WearPairingState
-}
 
 sealed interface WearProbeState {
     data object Idle : WearProbeState
@@ -37,6 +30,7 @@ sealed interface WearProbeState {
 class WearMainViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = DeviceRepository.get(application)
     private val browser = NsdAdbBrowser(application)
+    private val pairingController = AdbPairingController(application, browser, viewModelScope)
     private val prefs = application.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     val savedDevices: StateFlow<List<SavedDevice>> = repository.devices
@@ -48,9 +42,7 @@ class WearMainViewModel(application: Application) : AndroidViewModel(application
     private val _streamConfig = MutableStateFlow(loadStreamConfig())
     val streamConfig: StateFlow<WearStreamConfig> = _streamConfig.asStateFlow()
 
-    private val _pairingState = MutableStateFlow<WearPairingState>(WearPairingState.Idle)
-    val pairingState: StateFlow<WearPairingState> = _pairingState.asStateFlow()
-    private var pairingJob: Job? = null
+    val pairingState: StateFlow<AdbPairingState> = pairingController.state
 
     private val _probeState = MutableStateFlow<WearProbeState>(WearProbeState.Idle)
     val probeState: StateFlow<WearProbeState> = _probeState.asStateFlow()
@@ -140,37 +132,10 @@ class WearMainViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun pairDevice(host: String, port: Int, code: String) {
-        val cleanHost = host.trim()
-        val cleanCode = code.trim()
-        if (cleanHost.isEmpty() || port !in 1..65535 || cleanCode.isEmpty()) {
-            _pairingState.value = WearPairingState.Failure("Enter host, port, and pairing code.")
-            return
-        }
-        pairingJob?.cancel()
-        _pairingState.value = WearPairingState.Pairing
-        pairingJob = viewModelScope.launch {
-            val result = withContext(Dispatchers.IO) {
-                runCatching {
-                    val conn = AdbDeviceConnection.create(getApplication())
-                    conn.use { it.pair(cleanHost, port, cleanCode) }
-                }
-            }
-            _pairingState.value = result.fold(
-                onSuccess = { ok ->
-                    if (ok) WearPairingState.Success
-                    else WearPairingState.Failure("Pairing was rejected.")
-                },
-                onFailure = { err ->
-                    WearPairingState.Failure(err.message ?: "Pairing failed.")
-                },
-            )
-        }
+        pairingController.pair(host.trim(), port, code.trim())
     }
 
-    fun resetPairingState() {
-        pairingJob?.cancel()
-        _pairingState.value = WearPairingState.Idle
-    }
+    fun resetPairingState() = pairingController.reset()
 
     fun startProbe(request: WearConnectRequest) {
         probeJob?.cancel()

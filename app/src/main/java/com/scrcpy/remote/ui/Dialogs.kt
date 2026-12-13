@@ -1,7 +1,9 @@
 package com.scrcpy.remote.ui
 
 import com.scrcpy.remote.R
+import com.scrcpy.remote.adb.AdbPairingState
 
+import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -56,6 +58,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -77,6 +80,7 @@ import com.scrcpy.remote.data.SavedDevice
 import com.scrcpy.remote.data.SettingsCodec
 import com.scrcpy.remote.data.SettingsValidation
 import com.scrcpy.remote.data.VirtualDisplaySpec
+import com.scrcpy.remote.companion.CompanionMainActivity
 import com.scrcpy.remote.scrcpy.AppPackage
 import com.scrcpy.remote.scrcpy.EncoderName
 import com.scrcpy.remote.scrcpy.AudioCodec
@@ -400,39 +404,12 @@ fun PairDialog(
                     modifier = Modifier.fillMaxWidth(),
                 )
 
-                when (state) {
-                    is PairingState.Pairing -> Row(
-                        // Announced as it changes: the dialog stays open across the whole attempt,
-                        // so without a live region a screen reader user hears nothing when pairing
-                        // finishes and cannot tell success from failure.
-                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                        Text(stringResource(R.string.pairing_in_progress), Modifier.padding(start = 12.dp))
-                    }
-
-                    is PairingState.Success -> Text(
-                        state.message,
-                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-
-                    is PairingState.Failure -> Text(
-                        state.message,
-                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
-                    )
-
-                    PairingState.Idle -> Unit
-                }
+                PairingStatus(state, stringResource(R.string.pairing_in_progress))
             }
         },
         confirmButton = {
             Button(
-                enabled = isValid && (state is PairingState.Idle || state is PairingState.Failure),
+                enabled = isValid && (state is AdbPairingState.Idle || state is AdbPairingState.Failure),
                 onClick = { onPair(host, portValue ?: 0, code) },
             ) { Text(stringResource(R.string.pair)) }
         },
@@ -447,6 +424,7 @@ fun SettingsDialog(
     onSave: (base: MirrorSettings, updated: MirrorSettings) -> Unit,
     saving: Boolean = false,
 ) {
+    val context = LocalContext.current
     val base = rememberSaveable(saver = SettingsDraftSaver) { settings }
     var draft by rememberSaveable(stateSaver = SettingsDraftSaver) { mutableStateOf(settings) }
     var showAppInfo by rememberSaveable { mutableStateOf(false) }
@@ -497,6 +475,19 @@ fun SettingsDialog(
         }
         // About the app rather than about mirroring, so after everything else, where settings
         // screens keep it.
+        Spacer(Modifier.height(16.dp))
+        InsetGroup(caption = stringResource(R.string.watch_host_settings)) {
+            InsetRow(
+                title = stringResource(R.string.watch_host_title),
+                detail = stringResource(R.string.watch_host_summary),
+                icon = Icons.Outlined.PhoneAndroid,
+                showChevron = true,
+                enabled = !saving,
+                onClick = {
+                    context.startActivity(Intent(context, CompanionMainActivity::class.java))
+                },
+            )
+        }
         Spacer(Modifier.height(16.dp))
         InsetGroup(caption = stringResource(R.string.settings_about)) {
             InsetRow(

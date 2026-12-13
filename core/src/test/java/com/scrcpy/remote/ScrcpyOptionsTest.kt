@@ -6,6 +6,8 @@ import com.scrcpy.remote.scrcpy.CaptureOrientation
 import com.scrcpy.remote.scrcpy.ScrcpyOptions
 import com.scrcpy.remote.scrcpy.ScrcpyServerVersion
 import com.scrcpy.remote.scrcpy.VideoCodec
+import com.scrcpy.remote.scrcpy.DirectBridgeCommand
+import com.scrcpy.remote.scrcpy.toScrcpyOptions
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -179,6 +181,31 @@ class ScrcpyOptionsTest {
         assertTrue(args.contains("max_fps=30"))
         assertTrue(args.contains("stay_awake=true"))
         assertTrue(args.contains("show_touches=true"))
+    }
+
+    @Test
+    fun directBridgeVideoUsesTheSharedServerOptions() {
+        val args = DirectBridgeCommand.Video(
+            token = "session",
+            maxSize = 1280,
+            bitRate = 4_000_000,
+            maxFps = 30,
+            videoCodec = VideoCodec.H265,
+            keepActive = true,
+            newDisplay = "1280x720",
+            videoCodecOptions = "priority=0",
+        ).toScrcpyOptions(0x1234).toServerArgs()
+
+        assertTrue(args.contains("5.1"))
+        assertTrue(args.contains("scid=00001234"))
+        assertTrue(args.contains("audio=false"))
+        assertTrue(args.contains("video_codec=h265"))
+        assertTrue(args.contains("video_codec_options=priority=0"))
+        assertTrue(args.contains("new_display=1280x720"))
+        assertTrue(args.contains("display_ime_policy=local"))
+        assertTrue(args.contains("keep_active=true"))
+        assertTrue(args.contains("clipboard_autosync=false"))
+        assertTrue(args.contains("cleanup=false"))
     }
 
     @Test

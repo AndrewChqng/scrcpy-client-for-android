@@ -8,7 +8,11 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
-val scrcpyServerVersion = "5.1"
+val scrcpyServerVersion = rootProject.extra["scrcpyServerVersion"] as String
+val androidCompileSdk = rootProject.extra["androidCompileSdk"] as Int
+val androidPhoneMinSdk = rootProject.extra["androidPhoneMinSdk"] as Int
+val jvmTargetVersion = rootProject.extra["jvmTarget"] as String
+val javaVersion = JavaVersion.toVersion(jvmTargetVersion)
 val scrcpySubmoduleDir = rootProject.layout.projectDirectory.dir("third_party/scrcpy")
 val scrcpyGeneratedAssetsDir = layout.buildDirectory.dir("generated/scrcpy-assets")
 val scrcpyGeneratedSrcDir = layout.buildDirectory.dir("generated/scrcpy-src")
@@ -95,10 +99,10 @@ val buildScrcpyServer by tasks.registering {
 
 android {
     namespace = "com.scrcpy.remote.core"
-    compileSdk = 36
+    compileSdk = androidCompileSdk
 
     defaultConfig {
-        minSdk = 26
+        minSdk = androidPhoneMinSdk
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -108,8 +112,8 @@ android {
     }
 
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
+        sourceCompatibility = javaVersion
+        targetCompatibility = javaVersion
     }
 
     androidResources {
@@ -119,7 +123,7 @@ android {
 
 kotlin {
     compilerOptions {
-        jvmTarget = JvmTarget.JVM_17
+        jvmTarget = JvmTarget.fromTarget(jvmTargetVersion)
     }
 }
 

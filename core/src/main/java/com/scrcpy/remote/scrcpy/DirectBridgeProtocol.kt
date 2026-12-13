@@ -25,6 +25,22 @@ sealed interface DirectBridgeCommand {
     data class Control(val token: String) : DirectBridgeCommand
 }
 
+fun DirectBridgeCommand.Video.toScrcpyOptions(scid: Int): ScrcpyOptions = ScrcpyOptions(
+    scid = scid,
+    video = true,
+    audio = false,
+    control = true,
+    maxSize = maxSize,
+    videoBitRate = bitRate,
+    maxFps = maxFps,
+    videoCodec = videoCodec,
+    keepActive = keepActive,
+    clipboardAutosync = false,
+    newDisplay = newDisplay,
+    videoCodecOptions = videoCodecOptions,
+    cleanup = false,
+)
+
 data class ProbedCodec(
     val codec: VideoCodec,
     val hardwareEncoder: Boolean,

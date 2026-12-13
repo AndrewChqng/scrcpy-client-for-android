@@ -1,16 +1,13 @@
 package com.scrcpy.remote.companion
 
-import android.media.MediaCodecList
 import android.net.LocalSocket
 import android.net.LocalSocketAddress
 import android.os.Build
 import com.scrcpy.remote.scrcpy.DirectBridgeCommand
 import com.scrcpy.remote.scrcpy.DirectBridgeProtocol
 import com.scrcpy.remote.scrcpy.ProbeResponse
-import com.scrcpy.remote.scrcpy.ProbedCodec
 import com.scrcpy.remote.scrcpy.ScrcpyCodecs
-import com.scrcpy.remote.scrcpy.ScrcpyServerVersion
-import com.scrcpy.remote.scrcpy.VideoCodec
+import com.scrcpy.remote.scrcpy.toScrcpyOptions
 import java.io.ByteArrayOutputStream
 import java.io.Closeable
 import java.io.IOException
@@ -145,28 +142,7 @@ class ScrcpyTcpBridge(
         try {
             val size = readPhysicalSize() ?: (0 to 0)
             val model = Build.MODEL.orEmpty().ifBlank { "Phone" }
-            val encoders = runCatching {
-                MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.filter { it.isEncoder }
-            }.getOrDefault(emptyList())
-
-            val codecs = listOf(VideoCodec.H264, VideoCodec.H265, VideoCodec.VP9, VideoCodec.AV1).mapNotNull { vc ->
-                val mime = ScrcpyCodecs.videoMimeType(vc)
-                val matching = encoders.filter { info ->
-                    info.supportedTypes.any { it.equals(mime, ignoreCase = true) }
-                }
-                if (matching.isEmpty()) null
-                else {
-                    val hw = matching.any { info ->
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                            info.isHardwareAccelerated
-                        } else {
-                            !info.name.startsWith("OMX.google.", ignoreCase = true) &&
-                                !info.name.startsWith("c2.android.", ignoreCase = true)
-                        }
-                    }
-                    ProbedCodec(vc, hw)
-                }
-            }
+            val codecs = ScrcpyCodecs.probeVideoEncoders()
 
             val reply = DirectBridgeProtocol.formatProbeResponse(
                 ProbeResponse(model = model, width = size.first, height = size.second, codecs = codecs),
@@ -199,33 +175,8 @@ class ScrcpyTcpBridge(
                     Thread.sleep(250)
                 }
             }
-            val serverVersion = ScrcpyServerVersion.DEFAULT.version
-            val serverArgs = buildList {
-                add("app_process")
-                add("/")
-                add("com.genymobile.scrcpy.Server")
-                add(serverVersion)
-                add("scid=$scid")
-                add("log_level=info")
-                add("tunnel_forward=true")
-                add("video=true")
-                add("audio=false")
-                add("control=true")
-                add("max_size=${cmd.maxSize}")
-                add("video_bit_rate=${cmd.bitRate}")
-                add("max_fps=${cmd.maxFps}")
-                add("video_codec=${cmd.videoCodec.serverValue}")
-                cmd.videoCodecOptions?.let { add("video_codec_options=$it") }
-                add("keep_active=${cmd.keepActive}")
-                add("clipboard_autosync=false")
-                if (cmd.newDisplay != null) {
-                    add("new_display=${cmd.newDisplay}")
-                    add("display_ime_policy=local")
-                }
-                add("power_off_on_close=false")
-                add("stay_awake=false")
-                add("cleanup=false")
-            }
+            val serverArgs = listOf("app_process", "/", "com.genymobile.scrcpy.Server") +
+                cmd.toScrcpyOptions(scid.toLong(16).toInt()).toServerArgs()
             val pb = ProcessBuilder(serverArgs).redirectErrorStream(true)
             pb.environment()["CLASSPATH"] = serverJarPath
             val proc = pb.start()

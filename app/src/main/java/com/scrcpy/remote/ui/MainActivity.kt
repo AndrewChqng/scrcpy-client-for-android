@@ -148,6 +148,7 @@ import com.scrcpy.remote.adb.AdbQrCode
 import com.scrcpy.remote.adb.AdbQrPairing
 import com.scrcpy.remote.adb.AdbServiceKind
 import com.scrcpy.remote.adb.LanAdbService
+import com.scrcpy.remote.companion.CompanionHostService
 import com.scrcpy.remote.data.SavedDevice
 import com.scrcpy.remote.data.sameEndpoint
 import com.scrcpy.remote.data.takeWholeChars
@@ -157,6 +158,7 @@ import com.scrcpy.remote.data.DeviceShortcuts
 import com.scrcpy.remote.data.duplicateDraft
 import com.scrcpy.remote.session.ApkInstall
 import com.scrcpy.remote.session.ShareCache
+import com.scrcpy.remote.scrcpy.ScrcpyDeepLinks
 import com.scrcpy.remote.ui.design.DeviceAvatar
 import com.scrcpy.remote.ui.design.avatarPaletteIndex
 import com.scrcpy.remote.ui.design.avatarPaletteIndices
@@ -165,11 +167,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.withContext
-import java.net.URI
 import java.net.URLEncoder
-import java.nio.ByteBuffer
-import java.nio.charset.CharacterCodingException
-import java.nio.charset.CodingErrorAction
 
 class MainActivity : ComponentActivity() {
 
@@ -751,50 +749,6 @@ private fun isInvisibleFormatting(codePoint: Int): Boolean = when (Character.get
 }
 
 /**
- * Decodes one `application/x-www-form-urlencoded` query component, or null when it is malformed.
- *
- * Strict where `URLDecoder` is lenient: bytes that are not valid UTF-8 refuse the link instead of
- * becoming replacement characters, which would show the user a label the link never carried.
- * `+` still means a space, because links are written with `URLEncoder`.
- */
-private fun decodeQueryComponent(value: String): String? {
-    val bytes = java.io.ByteArrayOutputStream(value.length)
-    var index = 0
-    while (index < value.length) {
-        when (val char = value[index]) {
-            '+' -> { bytes.write(' '.code); index++ }
-            '%' -> {
-                if (index + 2 >= value.length) return null
-                val high = Character.digit(value[index + 1], 16)
-                val low = Character.digit(value[index + 2], 16)
-                if (high < 0 || low < 0) return null
-                bytes.write(high * 16 + low)
-                index += 3
-            }
-            else -> {
-                if (char.isLowSurrogate()) return null
-                if (char.isHighSurrogate() &&
-                    !(index + 1 < value.length && value[index + 1].isLowSurrogate())
-                ) return null
-                val end = index + if (char.isHighSurrogate()) 2 else 1
-                bytes.write(value.substring(index, end).toByteArray(Charsets.UTF_8))
-                index = end
-            }
-        }
-    }
-    return try {
-        Charsets.UTF_8.newDecoder()
-            .onMalformedInput(CodingErrorAction.REPORT)
-            .onUnmappableCharacter(CodingErrorAction.REPORT)
-            .decode(ByteBuffer.wrap(bytes.toByteArray()))
-            .toString()
-    } catch (_: CharacterCodingException) {
-        null
-    }
-}
-
-/** Parse without Android's permissive URI port fallback or opaque-URI query exceptions. */
-/**
  * Whether an intent is a `scrcpy://` connection link rather than something else entirely.
  *
  * Both halves are required. A launcher shortcut arrives as an `ACTION_VIEW` carrying no data at
@@ -805,63 +759,16 @@ internal fun isConnectionLink(action: String?, data: android.net.Uri?): Boolean 
     action == Intent.ACTION_VIEW && data != null
 
 internal fun parseLinkEndpoint(value: String?): LinkEndpoint? {
-    if (value.isNullOrBlank()) return null
-    return try {
-        val uri = URI(value)
-        if (!uri.scheme.equals("scrcpy", ignoreCase = true) || uri.isOpaque ||
-            uri.rawUserInfo != null || uri.rawFragment != null ||
-            !uri.rawPath.isNullOrEmpty() && uri.rawPath != "/"
-        ) return null
-        val authority = uri.rawAuthority ?: return null
-        if (authority.equals("connect", ignoreCase = true)) {
-            val query = uri.rawQuery ?: return null
-            val parameters = mutableMapOf<String, String>()
-            for (part in query.split('&')) {
-                val separator = part.indexOf('=')
-                if (separator < 1) return null
-                val key = decodeQueryComponent(part.substring(0, separator)) ?: return null
-                val content = decodeQueryComponent(part.substring(separator + 1)) ?: return null
-                if (key !in LINK_PARAMETERS || parameters.put(key, content) != null) return null
-            }
-            val host = validatedLinkHost(parameters["host"] ?: return null) ?: return null
-            val port = parameters["port"]?.let { parseLinkPort(it) ?: return null } ?: 5555
-            // An unrecognised value refuses the whole link rather than being ignored: a link that
-            // silently did something other than what it says would be worse than one that does
-            // not open at all.
-            val request = LinkRequest.parse(parameters) ?: return null
-            LinkEndpoint(host, port, validatedLinkName(parameters["name"]), request)
-        } else {
-            if (uri.rawQuery != null) return null
-            // URI.getHost() is null for names it deems invalid hostnames (underscores, a digit-led
-            // last label), so fall back to the raw authority and let validatedLinkHost judge.
-            val rawHost = uri.host ?: if (authority.startsWith('[')) {
-                authority.substring(0, authority.indexOf(']') + 1)
-            } else {
-                authority.substringBefore(':')
-            }
-            val host = validatedLinkHost(rawHost) ?: return null
-            val suffix = if (authority.startsWith('[')) {
-                authority.substring(authority.indexOf(']') + 1)
-            } else {
-                authority.substringAfter(':', "")
-                    .let { if (':' in authority) ":$it" else "" }
-            }
-            val port = if (suffix.isEmpty()) 5555 else {
-                if (!suffix.startsWith(':')) return null
-                parseLinkPort(suffix.substring(1)) ?: return null
-            }
-            LinkEndpoint(host, port)
-        }
-    } catch (_: IllegalArgumentException) {
-        null
-    } catch (_: java.net.URISyntaxException) {
-        null
+    val deepLink = ScrcpyDeepLinks.parse(value) ?: return null
+    if (deepLink.direct) return null
+    val host = validatedLinkHost(deepLink.host) ?: return null
+    if (deepLink.authority != "connect") {
+        return if (deepLink.parameters.isEmpty()) LinkEndpoint(host, deepLink.port) else null
     }
+    if (deepLink.parameters.keys.any { it !in LINK_PARAMETERS }) return null
+    val request = LinkRequest.parse(deepLink.parameters) ?: return null
+    return LinkEndpoint(host, deepLink.port, validatedLinkName(deepLink.parameters["name"]), request)
 }
-
-private fun parseLinkPort(value: String): Int? =
-    value.takeIf { it.isNotEmpty() && it.all { c -> c in '0'..'9' } }
-        ?.toIntOrNull()?.takeIf { it in 1..65535 }
 
 /**
  * What a link is asking to change, in the user's words, or null when it only names a destination.
@@ -938,6 +845,7 @@ private fun MainScreen(
 ) {
     val devices by viewModel.devices.collectAsState()
     val discoveredServices by viewModel.discoveredServices.collectAsState()
+    val watchHostState by CompanionHostService.state.collectAsState()
     val settings by viewModel.settings.collectAsState()
     val pairingState by viewModel.pairingState.collectAsState()
     val persistenceIssues by viewModel.errors.collectAsState()
@@ -1211,6 +1119,7 @@ private fun MainScreen(
             removalBusy = mutation.busy,
             onConnectionHistory = { historyDeviceId = it.id },
             onCheckConnection = viewModel::checkConnection,
+            watchHostActive = watchHostState.running || watchHostState.starting,
         )
         }
         }
@@ -1435,6 +1344,7 @@ internal fun DeviceList(
     discoveredServices: List<LanAdbService> = emptyList(),
     onConnectDiscovered: (LanAdbService) -> Unit = {},
     onPairDiscovered: (LanAdbService) -> Unit = {},
+    watchHostActive: Boolean = false,
 ) {
     val visible = remember(devices, searchQuery) { visibleDevices(devices, searchQuery) }
     val visibleDiscovered = remember(discoveredServices, searchQuery) {
@@ -1466,6 +1376,10 @@ internal fun DeviceList(
         // it, where nothing connects. Kept while a search is typed, so it can still be cleared.
         if (devices.isNotEmpty() || searchQuery.isNotEmpty()) item(key = "device-list-search") {
             DeviceSearchField(searchQuery, onSearchQueryChange, onSearch = { focusManager.clearFocus() })
+        }
+
+        if (searchQuery.isBlank() && watchHostActive) item(key = "device-list-watch-host") {
+            WatchHostCard()
         }
 
         if (visible.isEmpty()) {
@@ -1558,6 +1472,10 @@ internal fun DeviceList(
                     }
                 }
             }
+        }
+
+        if (searchQuery.isBlank() && !watchHostActive) item(key = "device-list-watch-host") {
+            WatchHostCard(modifier = Modifier.padding(top = if (devices.isEmpty()) 0.dp else 4.dp))
         }
 
         if (searchQuery.isBlank()) item(key = "device-list-pairing") {

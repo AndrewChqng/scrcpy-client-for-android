@@ -1,14 +1,16 @@
 package com.scrcpy.remote.wear
 
+import com.scrcpy.remote.adb.AdbPairingState
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -42,6 +44,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,7 +54,11 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.rotary.onRotaryScrollEvent
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.KeyboardType
@@ -642,7 +649,7 @@ private fun WearStreamSettingsScreen(
                 if (probeResult != null && probeResult.phoneWidth > 0 && probeResult.phoneHeight > 0) {
                     item {
                         Text(
-                            text = "Phone ${probeResult.phoneWidth}×${probeResult.phoneHeight} · Hold for slider",
+                            text = "Phone ${probeResult.phoneWidth}×${probeResult.phoneHeight} · Hold & drag to adjust",
                             style = MaterialTheme.typography.caption3,
                             color = MaterialTheme.colors.onSurfaceVariant,
                             textAlign = TextAlign.Center,
@@ -651,7 +658,7 @@ private fun WearStreamSettingsScreen(
                 } else {
                     item {
                         Text(
-                            text = "Tap to cycle · Hold for slider",
+                            text = "Tap to cycle · Hold & drag to adjust",
                             style = MaterialTheme.typography.caption3,
                             color = MaterialTheme.colors.onSurfaceVariant,
                             textAlign = TextAlign.Center,
@@ -675,6 +682,8 @@ private fun WearStreamSettingsScreen(
                         label = "Sent Resolution",
                         secondaryLabel = "${config.maxSize}p (no audio)",
                         icon = Icons.Default.PhotoSizeSelectLarge,
+                        steps = resSliderSteps,
+                        currentValue = config.maxSize,
                         onClick = {
                             if (maxPhoneDim == null) {
                                 onCycleResolution()
@@ -683,7 +692,9 @@ private fun WearStreamSettingsScreen(
                                 onSetResolution(if (idx >= 0) resOptions[idx] else resOptions.first())
                             }
                         },
-                        onLongClick = { sliderTarget = SliderTarget.RESOLUTION },
+                        onValueChange = onSetResolution,
+                        onDragStart = { sliderTarget = SliderTarget.RESOLUTION },
+                        onDragEnd = { didDrag -> if (didDrag) sliderTarget = null },
                     )
                 }
                 item {
@@ -691,8 +702,12 @@ private fun WearStreamSettingsScreen(
                         label = "Bitrate",
                         secondaryLabel = WearStreamConfig.formatBitrateKbps(config.bitRateKbps),
                         icon = Icons.Default.Speed,
+                        steps = WearStreamConfig.BITRATE_SLIDER_STEPS,
+                        currentValue = config.bitRateKbps,
                         onClick = onCycleBitrate,
-                        onLongClick = { sliderTarget = SliderTarget.BITRATE },
+                        onValueChange = onSetBitrateKbps,
+                        onDragStart = { sliderTarget = SliderTarget.BITRATE },
+                        onDragEnd = { didDrag -> if (didDrag) sliderTarget = null },
                     )
                 }
                 item {
@@ -700,8 +715,12 @@ private fun WearStreamSettingsScreen(
                         label = "Max FPS",
                         secondaryLabel = "${config.maxFps} fps",
                         icon = Icons.Default.VideoSettings,
+                        steps = WearStreamConfig.FPS_SLIDER_STEPS,
+                        currentValue = config.maxFps,
                         onClick = onCycleFps,
-                        onLongClick = { sliderTarget = SliderTarget.FPS },
+                        onValueChange = onSetFps,
+                        onDragStart = { sliderTarget = SliderTarget.FPS },
+                        onDragEnd = { didDrag -> if (didDrag) sliderTarget = null },
                     )
                 }
                 item {
@@ -846,22 +865,107 @@ private fun formatDisplayModeDetail(mode: WearDisplayMode, probeResult: DevicePr
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun LongPressWearChip(
     label: String,
     secondaryLabel: String,
     icon: ImageVector,
+    steps: List<Int>,
+    currentValue: Int,
     onClick: () -> Unit,
-    onLongClick: () -> Unit,
+    onValueChange: (Int) -> Unit,
+    onDragStart: () -> Unit,
+    onDragEnd: (didDrag: Boolean) -> Unit,
 ) {
+    val haptic = LocalHapticFeedback.current
+    val viewConfig = LocalViewConfiguration.current
+    val latestSteps by rememberUpdatedState(steps)
+    val latestValue by rememberUpdatedState(currentValue)
+    val latestOnClick by rememberUpdatedState(onClick)
+    val latestOnValueChange by rememberUpdatedState(onValueChange)
+    val latestOnDragStart by rememberUpdatedState(onDragStart)
+    val latestOnDragEnd by rememberUpdatedState(onDragEnd)
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 52.dp)
             .clip(RoundedCornerShape(26.dp))
             .background(Color(0xFF202124))
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .pointerInput(Unit) {
+                val touchSlop = viewConfig.touchSlop
+                val longPressTimeoutMs = viewConfig.longPressTimeoutMillis
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    var lastPos = down.position
+                    var movedBeforeLongPress = false
+                    var liftedBeforeLongPress = false
+
+                    val timedOut = withTimeoutOrNull(longPressTimeoutMs) {
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull { it.id == down.id }
+                            if (change == null || !change.pressed) {
+                                liftedBeforeLongPress = true
+                                break
+                            }
+                            lastPos = change.position
+                            if ((lastPos - down.position).getDistance() > touchSlop) {
+                                movedBeforeLongPress = true
+                                break
+                            }
+                        }
+                    } == null
+
+                    if (liftedBeforeLongPress && !movedBeforeLongPress) {
+                        latestOnClick()
+                        return@awaitEachGesture
+                    }
+                    if (!timedOut || movedBeforeLongPress) {
+                        return@awaitEachGesture
+                    }
+
+                    val activeSteps = latestSteps
+                    if (activeSteps.isEmpty()) return@awaitEachGesture
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    val startIndex = activeSteps.indices.minByOrNull {
+                        kotlin.math.abs(activeSteps[it] - latestValue)
+                    } ?: 0
+                    var lastIdx = startIndex
+                    var didDrag = false
+                    val anchorX = lastPos.x
+                    val insetPx = 20.dp.toPx()
+                    val usableWidth = (size.width - 2f * insetPx).coerceAtLeast(1f)
+
+                    latestOnDragStart()
+                    try {
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                            if (!change.pressed) {
+                                change.consume()
+                                break
+                            }
+                            change.consume()
+                            if (!didDrag && kotlin.math.abs(change.position.x - anchorX) > touchSlop) {
+                                didDrag = true
+                            }
+                            if (didDrag) {
+                                val fraction = ((change.position.x - insetPx) / usableWidth).coerceIn(0f, 1f)
+                                val targetIdx = kotlin.math.round(fraction * activeSteps.lastIndex).toInt()
+                                    .coerceIn(0, activeSteps.lastIndex)
+                                if (targetIdx != lastIdx) {
+                                    lastIdx = targetIdx
+                                    latestOnValueChange(activeSteps[targetIdx])
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                }
+                            }
+                        }
+                    } finally {
+                        latestOnDragEnd(didDrag)
+                    }
+                }
+            }
             .padding(horizontal = 14.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -898,6 +1002,10 @@ private fun WearStepSliderOverlay(
     val nearestIndex = remember(steps, currentValue) {
         steps.indices.minByOrNull { kotlin.math.abs(steps[it] - currentValue) } ?: 0
     }
+    val latestSteps by rememberUpdatedState(steps)
+    val latestNearestIndex by rememberUpdatedState(nearestIndex)
+    val latestOnValueChange by rememberUpdatedState(onValueChange)
+    val haptic = LocalHapticFeedback.current
     val focusRequester = remember { FocusRequester() }
     LaunchedEffect(Unit) { focusRequester.requestFocus() }
 
@@ -908,6 +1016,24 @@ private fun WearStepSliderOverlay(
             .padding(horizontal = 16.dp, vertical = 14.dp)
             .focusRequester(focusRequester)
             .focusable()
+            .pointerInput(Unit) {
+                val insetPx = 24.dp.toPx()
+                val usableWidth = (size.width - 2f * insetPx).coerceAtLeast(1f)
+                detectHorizontalDragGestures(
+                    onHorizontalDrag = { change, _ ->
+                        change.consume()
+                        val curSteps = latestSteps
+                        if (curSteps.isEmpty()) return@detectHorizontalDragGestures
+                        val fraction = ((change.position.x - insetPx) / usableWidth).coerceIn(0f, 1f)
+                        val nextIdx = kotlin.math.round(fraction * curSteps.lastIndex).toInt()
+                            .coerceIn(0, curSteps.lastIndex)
+                        if (nextIdx != latestNearestIndex) {
+                            latestOnValueChange(curSteps[nextIdx])
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        }
+                    },
+                )
+            }
             .onRotaryScrollEvent { event ->
                 val delta = if (event.verticalScrollPixels > 0f) -1 else 1
                 val nextIdx = (nearestIndex + delta).coerceIn(0, steps.lastIndex)
@@ -994,7 +1120,7 @@ private fun WearAddDeviceScreen(
 private fun WearPairDeviceScreen(
     initialHost: String,
     initialPort: String,
-    pairingState: WearPairingState,
+    pairingState: AdbPairingState,
     onPair: (host: String, port: Int, code: String) -> Unit,
     onBack: () -> Unit,
 ) {
@@ -1018,19 +1144,19 @@ private fun WearPairDeviceScreen(
             item { WearField("6-digit Code", code, { code = it.filter(Char::isDigit).take(6) }, KeyboardType.Number) }
 
             when (pairingState) {
-                WearPairingState.Idle -> Unit
-                WearPairingState.Pairing -> item {
+                AdbPairingState.Idle -> Unit
+                AdbPairingState.Pairing -> item {
                     Text(stringResource(R.string.pairing_in_progress), style = MaterialTheme.typography.caption2)
                 }
-                WearPairingState.Success -> item {
+                is AdbPairingState.Success -> item {
                     Text(
-                        stringResource(R.string.pairing_success),
+                        pairingState.message,
                         style = MaterialTheme.typography.caption2,
                         color = Color(0xFF81C784),
                         textAlign = TextAlign.Center,
                     )
                 }
-                is WearPairingState.Failure -> item {
+                is AdbPairingState.Failure -> item {
                     Text(
                         pairingState.message,
                         style = MaterialTheme.typography.caption2,
@@ -1042,8 +1168,8 @@ private fun WearPairDeviceScreen(
 
             item {
                 val parsedPort = port.toIntOrNull()?.takeIf { it in 1..65535 }
-                val busy = pairingState is WearPairingState.Pairing
-                val valid = !busy && host.trim().isNotEmpty() && parsedPort != null && code.isNotEmpty()
+                val busy = pairingState is AdbPairingState.Pairing
+                val valid = !busy && host.trim().isNotEmpty() && parsedPort != null && code.length == 6
                 CompactChip(
                     onClick = { if (valid) onPair(host.trim(), parsedPort!!, code) },
                     enabled = valid,

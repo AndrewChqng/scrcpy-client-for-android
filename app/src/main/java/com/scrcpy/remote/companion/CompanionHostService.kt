@@ -16,6 +16,7 @@ import android.os.Build
 import android.os.IBinder
 import android.util.Log
 import androidx.core.app.NotificationCompat
+import com.scrcpy.remote.R
 import com.scrcpy.remote.scrcpy.DirectBridgeProtocol
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -152,7 +153,7 @@ class CompanionHostService : Service() {
         val open = PendingIntent.getActivity(
             this,
             0,
-            Intent(this, CompanionMainActivity::class.java),
+            Intent(this, com.scrcpy.remote.ui.MainActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         val stop = PendingIntent.getService(
