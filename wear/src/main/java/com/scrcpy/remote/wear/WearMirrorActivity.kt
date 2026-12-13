@@ -136,11 +136,29 @@ class WearMirrorActivity : ComponentActivity() {
                 var mirrorViewRef by remember { mutableStateOf<ScrcpyMirrorView?>(null) }
                 val focusRequester = remember { FocusRequester() }
 
-                LaunchedEffect(showControls) {
-                    viewModel.setStatsWatched(showControls)
+                val adaptive = streamConfig.lowBandwidthMode
+                LaunchedEffect(showControls, adaptive) {
+                    viewModel.setStatsWatched(showControls || adaptive)
                 }
                 DisposableEffect(Unit) {
                     onDispose { viewModel.setStatsWatched(false) }
+                }
+                if (adaptive) {
+                    // Bluetooth / low-bandwidth tuning: step quality down while latency stays high.
+                    LaunchedEffect(Unit) {
+                        var highSince = 0L
+                        viewModel.videoLatency.collect { latency ->
+                            if (!latency.hasSamples || latency.p95Millis <= ADAPT_LATENCY_MS) {
+                                highSince = 0L
+                                return@collect
+                            }
+                            val now = android.os.SystemClock.elapsedRealtime()
+                            if (highSince == 0L) highSince = now
+                            if (now - highSince >= ADAPT_SUSTAIN_MS && streamConfig.bitRateKbps > ADAPT_MIN_KBPS) {
+                                relaunchWithLowerQuality(streamConfig, host, port, deviceId, wearNodeId, directCompanion)
+                            }
+                        }
+                    }
                 }
 
                 LaunchedEffect(state) {
@@ -342,13 +360,48 @@ class WearMirrorActivity : ComponentActivity() {
         }
     }
 
+    private var adaptedIntent: Intent? = null
+
+    private fun relaunchWithLowerQuality(
+        config: WearStreamConfig,
+        host: String?,
+        port: Int,
+        deviceId: String?,
+        wearNodeId: String?,
+        directCompanion: Boolean,
+    ) {
+        if (adaptedIntent != null) return
+        val lowerFps = WearStreamConfig.FPS_OPTIONS.lastOrNull { it < config.maxFps } ?: config.maxFps
+        val next = config.copy(
+            bitRateKbps = (config.bitRateKbps * 7 / 10).coerceAtLeast(ADAPT_MIN_KBPS),
+            maxFps = lowerFps,
+        )
+        adaptedIntent = createIntent(
+            context = this,
+            host = host ?: "wear-datalayer",
+            port = port,
+            deviceId = deviceId,
+            deviceName = intent.getStringExtra(EXTRA_DEVICE_NAME).orEmpty(),
+            streamConfig = next,
+            directCompanion = directCompanion,
+            wearNodeId = wearNodeId,
+        )
+        finish()
+    }
+
+    private val idleHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val finishWhenIdle = Runnable { finish() }
+
     override fun onStart() {
         super.onStart()
+        idleHandler.removeCallbacks(finishWhenIdle)
         viewModel.onVisibilityChanged(true)
     }
 
     override fun onStop() {
         viewModel.onVisibilityChanged(false)
+        // Screen off / wrist down: end the stream after a grace period to save battery on both devices.
+        if (!isFinishing) idleHandler.postDelayed(finishWhenIdle, IDLE_DISCONNECT_MS)
         super.onStop()
     }
 
@@ -357,9 +410,14 @@ class WearMirrorActivity : ComponentActivity() {
             viewModel.disconnect()
         }
         super.onDestroy()
+        adaptedIntent?.let { startActivity(it) }
     }
 
     companion object {
+        private const val IDLE_DISCONNECT_MS = 10_000L
+        private const val ADAPT_LATENCY_MS = 400
+        private const val ADAPT_SUSTAIN_MS = 3_000L
+        private const val ADAPT_MIN_KBPS = 200
         private const val EXTRA_HOST = "host"
         private const val EXTRA_PORT = "port"
         private const val EXTRA_DEVICE_ID = "device_id"

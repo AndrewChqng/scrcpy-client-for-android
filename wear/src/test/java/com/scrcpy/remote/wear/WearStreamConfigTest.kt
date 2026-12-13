@@ -97,4 +97,11 @@ class WearStreamConfigTest {
         assertTrue(args.contains("clipboard_autosync=false"))
         assertTrue(args.contains("video_codec_options=${WearStreamConfig.BLUETOOTH_CODEC_OPTIONS}"))
     }
+
+    @Test
+    fun jsonRoundTripsAndRejectsGarbage() {
+        val cfg = WearStreamConfig().withBluetoothPreset(com.scrcpy.remote.scrcpy.VideoCodec.H265)
+        assertEquals(cfg, parseWearStreamConfig(cfg.toJson()))
+        assertEquals(null, parseWearStreamConfig("not json"))
+    }
 }

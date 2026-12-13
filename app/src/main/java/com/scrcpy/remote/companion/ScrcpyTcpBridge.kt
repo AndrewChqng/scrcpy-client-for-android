@@ -12,6 +12,7 @@ import com.scrcpy.remote.scrcpy.copyFlushing
 import com.scrcpy.remote.scrcpy.toScrcpyOptions
 import java.io.ByteArrayOutputStream
 import java.io.Closeable
+import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
@@ -36,6 +37,7 @@ class ScrcpyTcpBridge(
     private val activeSessions = ConcurrentHashMap.newKeySet<BridgeSession>()
     @Volatile private var serverSocket: ServerSocket? = null
     @Volatile private var acceptThread: Thread? = null
+    @Volatile private var workers = newWorkerPool()
 
     private data class PendingSession(
         val process: Process,
@@ -66,6 +68,9 @@ class ScrcpyTcpBridge(
 
     fun start(): Int {
         if (!running.compareAndSet(false, true)) return serverSocket?.localPort ?: -1
+        if (workers.isShutdown) workers = newWorkerPool()
+        // A previous bridge process may have died while the phone display was resized.
+        if (File(RESIZE_MARKER).exists()) resetWmSize()
         return try {
             val ss = try {
                 ServerSocket().apply {
@@ -83,10 +88,7 @@ class ScrcpyTcpBridge(
                 while (running.get() && !ss.isClosed) {
                     try {
                         val client = ss.accept()
-                        Thread({ handleClient(client) }, "scrcpy-bridge-client").apply {
-                            isDaemon = true
-                            start()
-                        }
+                        workers.execute { handleClient(client) }
                     } catch (_: IOException) {
                         if (!running.get()) break
                     }
@@ -114,10 +116,11 @@ class ScrcpyTcpBridge(
             runCatching { entry.process.destroy() }
         }
         pending.clear()
+        workers.shutdownNow()
         activeSessions.forEach { runCatching { it.close() } }
         activeSessions.clear()
         if (activeResizedCount.getAndSet(0) > 0) {
-            runWmSize("reset")
+            resetWmSize()
         }
     }
 
@@ -172,6 +175,7 @@ class ScrcpyTcpBridge(
             val wmSize = cmd.wmSize?.let(::resolveWmSize)
             if (wmSize != null) {
                 if (runWmSize(wmSize)) {
+                    runCatching { File(RESIZE_MARKER).writeText("1") }
                     resizedPhysical = true
                     activeResizedCount.incrementAndGet()
                     Thread.sleep(250)
@@ -198,7 +202,7 @@ class ScrcpyTcpBridge(
             val cleanupResize = {
                 if (resizedPhysical && activeResizedCount.decrementAndGet() <= 0) {
                     activeResizedCount.set(0)
-                    runWmSize("reset")
+                    resetWmSize()
                 }
             }
             val session = BridgeSession(proc, listOf(videoTcp, vLocal, cLocal), cleanupResize)
@@ -217,7 +221,7 @@ class ScrcpyTcpBridge(
             pending.remove(cmd.token)
             if (resizedPhysical && activeResizedCount.decrementAndGet() <= 0) {
                 activeResizedCount.set(0)
-                runWmSize("reset")
+                resetWmSize()
             }
             runCatching { writeErr(videoTcp.getOutputStream(), t.message ?: "Failed to start scrcpy-server") }
             runCatching { videoLocal?.close() }
@@ -236,6 +240,12 @@ class ScrcpyTcpBridge(
         proc.waitFor(2, java.util.concurrent.TimeUnit.SECONDS)
         DisplayResize.parsePhysicalSize(out)
     }.getOrNull()
+
+    private fun resetWmSize(): Boolean {
+        val ok = runWmSize("reset")
+        if (ok) runCatching { File(RESIZE_MARKER).delete() }
+        return ok
+    }
 
     private fun runWmSize(arg: String): Boolean = runCatching {
         val proc = ProcessBuilder("wm", "size", arg).redirectErrorStream(true).start()
@@ -316,16 +326,13 @@ class ScrcpyTcpBridge(
     }
 
     private fun drainProcessOutput(process: Process) {
-        Thread({
+        workers.execute {
             try {
                 process.inputStream.bufferedReader().useLines { lines ->
                     lines.forEach { _ -> }
                 }
             } catch (_: Throwable) {
             }
-        }, "scrcpy-server-drain").apply {
-            isDaemon = true
-            start()
         }
     }
 
@@ -366,5 +373,14 @@ class ScrcpyTcpBridge(
         val clean = msg.replace('\n', ' ').replace('\r', ' ').take(200)
         output.write("ERR $clean\n".toByteArray(Charsets.UTF_8))
         output.flush()
+    }
+
+    private companion object {
+        fun newWorkerPool(): java.util.concurrent.ExecutorService =
+            java.util.concurrent.Executors.newCachedThreadPool { r ->
+                Thread(r, "scrcpy-bridge-worker").apply { isDaemon = true }
+            }
+
+        const val RESIZE_MARKER = "/data/local/tmp/scrcpy_wm_resized"
     }
 }

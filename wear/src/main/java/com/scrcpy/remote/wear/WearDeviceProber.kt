@@ -5,7 +5,10 @@ import com.google.android.gms.tasks.Tasks
 import com.google.android.gms.wearable.Wearable
 import com.scrcpy.remote.adb.AdbDeviceConnection
 import com.scrcpy.remote.scrcpy.DirectBridgeProtocol
+import android.util.Log
+import com.scrcpy.remote.scrcpy.DeviceEncoder
 import com.scrcpy.remote.scrcpy.DisplayResize
+import com.scrcpy.remote.scrcpy.ScrcpySession
 import com.scrcpy.remote.scrcpy.ProbeResponse
 import com.scrcpy.remote.scrcpy.ScrcpyCodecs
 import com.scrcpy.remote.scrcpy.VideoCodec
@@ -42,6 +45,7 @@ data class DeviceProbeResult(
 )
 
 object WearDeviceProber {
+    private const val TAG = "WearDeviceProber"
     suspend fun probe(
         context: Context,
         request: WearConnectRequest,
@@ -149,12 +153,14 @@ object WearDeviceProber {
             val height = physical?.second ?: 0
             val model = modelOut.trim().ifBlank { request.deviceName }
             val watchDecoders = VideoCodec.supported().toSet()
+            onStatus("Querying phone encoders…")
+            val phoneHw = queryPhoneHardwareEncoders(context, adb)
             val codecs = WearStreamConfig.CODEC_OPTIONS
                 .filter { it in watchDecoders }
                 .map { codec ->
                     CodecCapability(
                         codec = codec,
-                        phoneHwEncoder = codec == VideoCodec.H264 || codec == VideoCodec.H265,
+                        phoneHwEncoder = phoneHw?.contains(codec) ?: (codec == VideoCodec.H264 || codec == VideoCodec.H265),
                         watchHwDecoder = ScrcpyCodecs.hasHardwareDecoder(codec),
                     )
                 }
@@ -168,6 +174,36 @@ object WearDeviceProber {
         } finally {
             runCatching { adb.disconnect() }
         }
+    }
+
+    /** Codecs the phone encodes in hardware, or null if the device could not be asked in time. */
+    private fun queryPhoneHardwareEncoders(context: Context, adb: AdbDeviceConnection): Set<VideoCodec>? {
+        val executor = java.util.concurrent.Executors.newSingleThreadExecutor()
+        return try {
+            val encoders = executor.submit<List<DeviceEncoder>> {
+                ScrcpySession.listVideoEncodersOver(context, adb)
+            }.get(6, java.util.concurrent.TimeUnit.SECONDS)
+            encoders.filter { it.isHardware() }.mapNotNull { enc ->
+                when (enc.codec.lowercase()) {
+                    "h264" -> VideoCodec.H264
+                    "h265" -> VideoCodec.H265
+                    "vp9" -> VideoCodec.VP9
+                    "av1" -> VideoCodec.AV1
+                    else -> null
+                }
+            }.toSet()
+        } catch (e: Exception) {
+            Log.w(TAG, "Encoder query failed, assuming defaults", e)
+            null
+        } finally {
+            executor.shutdownNow()
+        }
+    }
+
+    private fun DeviceEncoder.isHardware(): Boolean = when (acceleration) {
+        "hw", "hybrid" -> true
+        "sw" -> false
+        else -> !name.startsWith("c2.android.", true) && !name.startsWith("OMX.google.", true)
     }
 
     private fun buildResult(

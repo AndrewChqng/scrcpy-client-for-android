@@ -612,6 +612,20 @@ class ScrcpySession private constructor(
         }
 
         /**
+         * Lists the phone's video encoders over an already connected [adb] without starting a
+         * mirroring session: deploys the bundled server if needed, then runs its listing mode.
+         */
+        @Throws(IOException::class)
+        fun listVideoEncodersOver(
+            context: Context,
+            adb: AdbDeviceConnection,
+            server: ScrcpyServerVersion = ScrcpyServerVersion.DEFAULT,
+        ): List<DeviceEncoder> {
+            deployServer(context, server) { AdbStreamChannel(adb.openSync()) }
+            return DeviceEncoderListParser.parseServerOutput(adb.runShellCommand(listEncodersCommand(server)))
+        }
+
+        /**
          * Connects directly to the root/Shizuku phone companion TCP bridge without ADB pairing.
          */
         @Throws(IOException::class, InterruptedException::class)

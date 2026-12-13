@@ -101,6 +101,7 @@ object WearMirrorDefaults {
         keepActive = true,
         clipboardAutosync = false,
         captureEdgeGestures = true,
+        autoReconnect = true,
     )
 
     fun toScrcpyOptions(config: WearStreamConfig = WearStreamConfig()): com.scrcpy.remote.scrcpy.ScrcpyOptions =
@@ -109,3 +110,38 @@ object WearMirrorDefaults {
             videoCodecOptions = config.videoCodecOptions,
         )
 }
+
+@kotlinx.serialization.Serializable
+private data class WearStreamConfigDto(
+    val maxSize: Int = WearStreamConfig.DEFAULT_MAX_SIZE,
+    val bitRateKbps: Int = WearStreamConfig.DEFAULT_BITRATE_KBPS,
+    val maxFps: Int = WearStreamConfig.DEFAULT_MAX_FPS,
+    val videoCodec: String = WearStreamConfig.DEFAULT_VIDEO_CODEC.name,
+    val displayMode: String = WearDisplayMode.NATIVE.name,
+    val lowBandwidthMode: Boolean = false,
+)
+
+private val streamConfigJson = kotlinx.serialization.json.Json {
+    ignoreUnknownKeys = true
+    encodeDefaults = true
+}
+
+/** Serializes this config as one JSON document for persistence. */
+fun WearStreamConfig.toJson(): String = streamConfigJson.encodeToString(
+    WearStreamConfigDto.serializer(),
+    WearStreamConfigDto(maxSize, bitRateKbps, maxFps, videoCodec.name, displayMode.name, lowBandwidthMode),
+)
+
+/** Parses [json] produced by [toJson]; invalid values fall back to defaults. Returns null if unparsable. */
+fun parseWearStreamConfig(json: String): WearStreamConfig? = runCatching {
+    val dto = streamConfigJson.decodeFromString(WearStreamConfigDto.serializer(), json)
+    WearStreamConfig(
+        maxSize = dto.maxSize.takeIf { it in 640..1600 } ?: WearStreamConfig.DEFAULT_MAX_SIZE,
+        bitRateKbps = dto.bitRateKbps.takeIf { it in 100..16_000 } ?: WearStreamConfig.DEFAULT_BITRATE_KBPS,
+        maxFps = dto.maxFps.takeIf { it in 15..60 } ?: WearStreamConfig.DEFAULT_MAX_FPS,
+        videoCodec = WearStreamConfig.CODEC_OPTIONS.firstOrNull { it.name == dto.videoCodec }
+            ?: WearStreamConfig.DEFAULT_VIDEO_CODEC,
+        displayMode = WearDisplayMode.entries.firstOrNull { it.name == dto.displayMode } ?: WearDisplayMode.NATIVE,
+        lowBandwidthMode = dto.lowBandwidthMode,
+    )
+}.getOrNull()

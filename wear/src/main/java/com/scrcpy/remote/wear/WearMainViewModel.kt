@@ -103,14 +103,7 @@ class WearMainViewModel(application: Application) : AndroidViewModel(application
     private fun updateStreamConfig(transform: (WearStreamConfig) -> WearStreamConfig) {
         val next = transform(_streamConfig.value)
         _streamConfig.value = next
-        prefs.edit()
-            .putInt(KEY_MAX_SIZE, next.maxSize)
-            .putInt(KEY_BITRATE_KBPS, next.bitRateKbps)
-            .putInt(KEY_MAX_FPS, next.maxFps)
-            .putString(KEY_VIDEO_CODEC, next.videoCodec.name)
-            .putString(KEY_DISPLAY_MODE, next.displayMode.name)
-            .putBoolean(KEY_LOW_BANDWIDTH, next.lowBandwidthMode)
-            .apply()
+        prefs.edit().putString(KEY_CONFIG_JSON, next.toJson()).apply()
     }
 
     fun saveOrFindDevice(name: String, host: String, port: Int): SavedDevice {
@@ -188,6 +181,7 @@ class WearMainViewModel(application: Application) : AndroidViewModel(application
     }
 
     private fun loadStreamConfig(): WearStreamConfig {
+        prefs.getString(KEY_CONFIG_JSON, null)?.let(::parseWearStreamConfig)?.let { return it }
         val maxSize = prefs.getInt(KEY_MAX_SIZE, WearStreamConfig.DEFAULT_MAX_SIZE)
             .takeIf { it in 640..1600 } ?: WearStreamConfig.DEFAULT_MAX_SIZE
         val bitRateKbps = if (prefs.contains(KEY_BITRATE_KBPS)) {
@@ -211,6 +205,7 @@ class WearMainViewModel(application: Application) : AndroidViewModel(application
 
     private companion object {
         const val PREFS_NAME = "wear_mirror_prefs"
+        const val KEY_CONFIG_JSON = "stream_config_json"
         const val KEY_MAX_SIZE = "max_size"
         const val KEY_BITRATE_KBPS = "bitrate_kbps"
         const val KEY_BITRATE_MBPS_LEGACY = "bitrate_mbps"
