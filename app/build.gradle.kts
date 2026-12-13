@@ -1,5 +1,6 @@
 import java.util.Properties
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 
 plugins {
     alias(libs.plugins.android.application)
@@ -191,6 +192,14 @@ androidComponents {
 kotlin {
     compilerOptions {
         jvmTarget = JvmTarget.fromTarget(jvmTargetVersion)
+    }
+}
+
+tasks.withType<KotlinCompile>().configureEach {
+    if (name == "compileDebugAndroidTestKotlin") {
+        val coreDebugClasses = project(":core").layout.buildDirectory
+            .dir("tmp/kotlin-classes/debug").get().asFile.absolutePath
+        compilerOptions.freeCompilerArgs.add("-Xfriend-paths=$coreDebugClasses")
     }
 }
 
