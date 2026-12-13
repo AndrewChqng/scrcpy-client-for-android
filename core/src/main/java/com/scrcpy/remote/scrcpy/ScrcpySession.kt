@@ -615,6 +615,69 @@ class ScrcpySession private constructor(
          * Connects directly to the root/Shizuku phone companion TCP bridge without ADB pairing.
          */
         @Throws(IOException::class, InterruptedException::class)
+        fun openDirectTcpStreams(
+            host: String,
+            port: Int,
+            token: String,
+            options: ScrcpyOptions,
+            wmSize: String? = null,
+            connectTimeoutMs: Int = 10_000,
+            socketTimeoutMs: Int = SOCKET_TIMEOUT_MS.toInt(),
+            startup: StartupResources = StartupResources(),
+            onVideoConnecting: () -> Unit = {},
+            onControlConnecting: () -> Unit = {},
+        ): ScrcpyByteStreams {
+            val videoSocket = java.net.Socket()
+            val controlSocket = java.net.Socket()
+            try {
+                startup.trackTransport(videoSocket)
+                videoSocket.tcpNoDelay = true
+                videoSocket.soTimeout = socketTimeoutMs
+                videoSocket.connect(java.net.InetSocketAddress(host, port), connectTimeoutMs)
+
+                onVideoConnecting()
+                val videoIn = videoSocket.getInputStream()
+                DirectBridgeProtocol.performVideoHandshake(
+                    input = videoIn,
+                    output = videoSocket.getOutputStream(),
+                    token = token,
+                    options = options,
+                    wmSize = wmSize,
+                    errorFallback = "Companion refused video stream",
+                )
+
+                startup.checkActive()
+                onControlConnecting()
+                startup.trackTransport(controlSocket)
+                controlSocket.tcpNoDelay = true
+                controlSocket.soTimeout = socketTimeoutMs
+                controlSocket.connect(java.net.InetSocketAddress(host, port), connectTimeoutMs)
+
+                val controlIn = controlSocket.getInputStream()
+                val controlOut = controlSocket.getOutputStream()
+                DirectBridgeProtocol.performControlHandshake(
+                    input = controlIn,
+                    output = controlOut,
+                    token = token,
+                    errorFallback = "Companion refused control stream",
+                )
+
+                videoSocket.soTimeout = 0
+                controlSocket.soTimeout = 0
+                return ScrcpyByteStreams(
+                    videoInput = videoIn,
+                    controlInput = controlIn,
+                    controlOutput = controlOut,
+                    closeables = listOf(videoSocket, controlSocket),
+                    fallbackDeviceName = host,
+                )
+            } catch (t: Throwable) {
+                runCatching { videoSocket.close() }
+                runCatching { controlSocket.close() }
+                throw t
+            }
+        }
+
         fun startDirect(
             context: Context,
             host: String,
@@ -629,77 +692,34 @@ class ScrcpySession private constructor(
         ): ScrcpySession {
             require(host.isNotBlank() && port in 1..65535) { "Invalid companion address or port" }
             val token = java.util.UUID.randomUUID().toString().replace("-", "").take(16)
-            try {
-                startup.checkActive()
-                onStatus(context.getString(R.string.status_connecting, "$host:$port"))
-
-                val videoSocket = java.net.Socket()
-                startup.trackTransport(videoSocket)
-                videoSocket.tcpNoDelay = true
-                videoSocket.soTimeout = SOCKET_TIMEOUT_MS.toInt()
-                videoSocket.connect(java.net.InetSocketAddress(host, port), 10_000)
-
-                onStage(CheckupStage.DEPLOY)
-                onStatus(context.getString(R.string.status_starting_server))
-                val videoOut = videoSocket.getOutputStream()
-                videoOut.write((DirectBridgeProtocol.formatVideoLine(token, options, wmSize = wmSize) + "\n").toByteArray(Charsets.UTF_8))
-                videoOut.flush()
-
-                val videoIn = videoSocket.getInputStream()
-                val videoReply = DirectBridgeProtocol.readUtf8Line(videoIn)
-                if (videoReply != "OK") {
-                    throw IOException(videoReply.removePrefix("ERR ").ifBlank { "Companion refused video stream" })
-                }
-
-                startup.checkActive()
-                onStage(CheckupStage.START)
-                onStatus(context.getString(R.string.status_waiting_sockets))
-                val controlSocket = java.net.Socket()
-                startup.trackTransport(controlSocket)
-                controlSocket.tcpNoDelay = true
-                controlSocket.soTimeout = SOCKET_TIMEOUT_MS.toInt()
-                controlSocket.connect(java.net.InetSocketAddress(host, port), 10_000)
-
-                val controlOut = controlSocket.getOutputStream()
-                controlOut.write((DirectBridgeProtocol.formatControlLine(token) + "\n").toByteArray(Charsets.UTF_8))
-                controlOut.flush()
-
-                val controlIn = controlSocket.getInputStream()
-                val controlReply = DirectBridgeProtocol.readUtf8Line(controlIn)
-                if (controlReply != "OK") {
-                    throw IOException(controlReply.removePrefix("ERR ").ifBlank { "Companion refused control stream" })
-                }
-
-                videoSocket.soTimeout = 0
-                controlSocket.soTimeout = 0
-
-                readDummyByte(videoIn)
-                val deviceName = readDeviceName(videoIn).ifBlank { host }
-
-                val videoReader = ScrcpyStreamReader(videoIn)
-                val controller = ScrcpyController(controlOut, onControlFailure, onTouchWritten)
-                startup.track(Closeable { controller.stop() })
-                val deviceMessageReader = DeviceMessageReader(controlIn)
-
-                onStatus(context.getString(R.string.status_connected, deviceName))
-                val result = ScrcpySession(
-                    appContext = context.applicationContext,
-                    adb = null,
-                    shellStream = null,
-                    sockets = listOf(videoSocket, controlSocket),
-                    audioSocket = null,
-                    deviceName = deviceName,
-                    videoReader = videoReader,
-                    audioReader = null,
-                    controller = controller,
-                    deviceMessageReader = deviceMessageReader,
-                    server = options.server,
-                )
-                startup.transfer()
-                return result
-            } catch (e: Exception) {
-                throw startupFailure(e, startup, null, null)
-            }
+            return startCustom(
+                context = context,
+                options = options,
+                openStreams = { res, notify ->
+                    notify(context.getString(R.string.status_connecting, "$host:$port"))
+                    openDirectTcpStreams(
+                        host = host,
+                        port = port,
+                        token = token,
+                        options = options,
+                        wmSize = wmSize,
+                        startup = res,
+                        onVideoConnecting = {
+                            onStage(CheckupStage.DEPLOY)
+                            notify(context.getString(R.string.status_starting_server))
+                        },
+                        onControlConnecting = {
+                            onStage(CheckupStage.START)
+                            notify(context.getString(R.string.status_waiting_sockets))
+                        },
+                    )
+                },
+                onStatus = onStatus,
+                startup = startup,
+                onControlFailure = onControlFailure,
+                onTouchWritten = onTouchWritten,
+                onStage = onStage,
+            )
         }
 
         /**

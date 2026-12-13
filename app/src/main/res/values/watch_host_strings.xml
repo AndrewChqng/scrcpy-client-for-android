@@ -1,7 +1,4 @@
 <resources>
-    <string name="watch_host_settings">Watch</string>
-    <string name="watch_host_title">Watch Host</string>
-    <string name="watch_host_summary">Configure direct connections from your Wear OS watch</string>
     <string name="host_channel_name">Watch Host</string>
     <string name="host_notification_title">Scrcpy Watch Host active</string>
     <string name="host_notification_text">Listening on %1$s:%2$d (%3$s)</string>

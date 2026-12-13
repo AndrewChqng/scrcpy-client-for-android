@@ -6,6 +6,7 @@ import com.google.android.gms.wearable.Wearable
 import com.scrcpy.remote.adb.AdbDeviceConnection
 import com.scrcpy.remote.scrcpy.DirectBridgeProtocol
 import com.scrcpy.remote.scrcpy.ProbeResponse
+import com.scrcpy.remote.scrcpy.ScrcpyCodecs
 import com.scrcpy.remote.scrcpy.VideoCodec
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -153,7 +154,7 @@ object WearDeviceProber {
                     CodecCapability(
                         codec = codec,
                         phoneHwEncoder = codec == VideoCodec.H264 || codec == VideoCodec.H265,
-                        watchHwDecoder = WearMirrorDefaults.hasHardwareDecoder(codec),
+                        watchHwDecoder = ScrcpyCodecs.hasHardwareDecoder(codec),
                     )
                 }
             return DeviceProbeResult(
@@ -182,7 +183,7 @@ object WearDeviceProber {
                 CodecCapability(
                     codec = probed.codec,
                     phoneHwEncoder = probed.hardwareEncoder,
-                    watchHwDecoder = WearMirrorDefaults.hasHardwareDecoder(probed.codec),
+                    watchHwDecoder = ScrcpyCodecs.hasHardwareDecoder(probed.codec),
                 )
             }
             .ifEmpty {
@@ -190,7 +191,7 @@ object WearDeviceProber {
                     CodecCapability(
                         codec = VideoCodec.H264,
                         phoneHwEncoder = true,
-                        watchHwDecoder = WearMirrorDefaults.hasHardwareDecoder(VideoCodec.H264),
+                        watchHwDecoder = ScrcpyCodecs.hasHardwareDecoder(VideoCodec.H264),
                     ),
                 )
             }

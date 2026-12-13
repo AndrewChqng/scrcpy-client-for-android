@@ -41,7 +41,6 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-typealias PairingState = AdbPairingState
 
 enum class MainMutationAction { SAVE_DEVICE, DELETE_DEVICE, FAVORITE, DEVICE_SETTINGS, DEFAULTS }
 
@@ -152,7 +151,7 @@ class MainViewModel @JvmOverloads constructor(
 
     private val browser = NsdAdbBrowser(application)
     private val pairingController = AdbPairingController(application, browser, viewModelScope)
-    val pairingState: StateFlow<PairingState> = pairingController.state
+    val pairingState: StateFlow<AdbPairingState> = pairingController.state
     val discoveredServices: StateFlow<List<LanAdbService>> = browser.services
 
     fun startDiscovery() = browser.start()

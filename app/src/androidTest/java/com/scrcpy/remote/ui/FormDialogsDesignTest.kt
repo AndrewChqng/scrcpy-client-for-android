@@ -9,6 +9,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.scrcpy.remote.R
+import com.scrcpy.remote.adb.AdbPairingState
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -55,7 +56,7 @@ class FormDialogsDesignTest {
     }
 
     @Test fun noPairingFieldIsFocusedUntilTapped() {
-        show { PairDialog(PairingState.Idle, onPair = { _, _, _ -> }, onDismiss = {}) }
+        show { PairDialog(AdbPairingState.Idle, onPair = { _, _, _ -> }, onDismiss = {}) }
         assertInTouchMode(compose.activity)
         for (field in listOf(R.string.field_ip_address, R.string.field_pairing_port, R.string.field_pairing_code)) {
             compose.onNodeWithText(text(field)).assertIsNotFocused()
@@ -63,7 +64,7 @@ class FormDialogsDesignTest {
     }
 
     @Test fun pairingFieldsSitTogether() {
-        show { PairDialog(PairingState.Idle, onPair = { _, _, _ -> }, onDismiss = {}) }
+        show { PairDialog(AdbPairingState.Idle, onPair = { _, _, _ -> }, onDismiss = {}) }
         val address = top(R.string.field_ip_address)
         val port = top(R.string.field_pairing_port)
         assertTrue("Address and port are one field apart: ${(port - address) / density()} dp",

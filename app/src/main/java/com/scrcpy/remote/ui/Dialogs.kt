@@ -80,7 +80,6 @@ import com.scrcpy.remote.data.SavedDevice
 import com.scrcpy.remote.data.SettingsCodec
 import com.scrcpy.remote.data.SettingsValidation
 import com.scrcpy.remote.data.VirtualDisplaySpec
-import com.scrcpy.remote.companion.CompanionMainActivity
 import com.scrcpy.remote.scrcpy.AppPackage
 import com.scrcpy.remote.scrcpy.EncoderName
 import com.scrcpy.remote.scrcpy.AudioCodec
@@ -315,7 +314,7 @@ internal fun asciiDigitsOnly(value: String, max: Int = Int.MAX_VALUE): String =
 
 @Composable
 fun PairDialog(
-    state: PairingState,
+    state: AdbPairingState,
     initialHost: String = "",
     initialPort: String = "",
     onShowQr: (() -> Unit)? = null,
@@ -475,19 +474,6 @@ fun SettingsDialog(
         }
         // About the app rather than about mirroring, so after everything else, where settings
         // screens keep it.
-        Spacer(Modifier.height(16.dp))
-        InsetGroup(caption = stringResource(R.string.watch_host_settings)) {
-            InsetRow(
-                title = stringResource(R.string.watch_host_title),
-                detail = stringResource(R.string.watch_host_summary),
-                icon = Icons.Outlined.PhoneAndroid,
-                showChevron = true,
-                enabled = !saving,
-                onClick = {
-                    context.startActivity(Intent(context, CompanionMainActivity::class.java))
-                },
-            )
-        }
         Spacer(Modifier.height(16.dp))
         InsetGroup(caption = stringResource(R.string.settings_about)) {
             InsetRow(

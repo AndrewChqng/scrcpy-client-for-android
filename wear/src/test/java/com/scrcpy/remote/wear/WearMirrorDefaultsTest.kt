@@ -80,21 +80,6 @@ class WearMirrorDefaultsTest {
         }
     }
 
-    @Test fun parseConnectDeepLinkExtractsHostAndPort() {
-        val withPort = WearMirrorDefaults.parseConnectDeepLink("scrcpy://connect?host=192.168.0.10&port=40123")
-        assertEquals(WearConnectTarget("192.168.0.10", 40123, directCompanion = false), withPort)
-
-        val defaultPort = WearMirrorDefaults.parseConnectDeepLink("scrcpy://connect?host=192.168.0.10")
-        assertEquals(WearConnectTarget("192.168.0.10", 5555, directCompanion = false), defaultPort)
-
-        val directDefault = WearMirrorDefaults.parseConnectDeepLink("scrcpy://direct?host=192.168.0.20")
-        assertEquals(WearConnectTarget("192.168.0.20", 27183, directCompanion = true), directDefault)
-
-        assertNull(WearMirrorDefaults.parseConnectDeepLink("https://example.com/?host=192.168.0.10"))
-        assertNull(WearMirrorDefaults.parseConnectDeepLink("scrcpy://connect?host=192.168.0.10&port=99999"))
-        assertNull(WearMirrorDefaults.parseConnectDeepLink("scrcpy://connect"))
-    }
-
     @Test fun bluetoothPresetDisablesClipboardAndAddsLowLatencyCodecOptions() {
         val base = WearMirrorDefaults.toScrcpyOptions(WearStreamConfig())
         assertTrue(base.toServerArgs().contains("clipboard_autosync=false"))

@@ -168,7 +168,7 @@ class ScrcpyTcpBridge(
 
         try {
             val wmSize = cmd.wmSize?.let(::resolveWmSize)
-            if (cmd.newDisplay == null && wmSize != null) {
+            if (wmSize != null) {
                 if (runWmSize(wmSize)) {
                     resizedPhysical = true
                     activeResizedCount.incrementAndGet()

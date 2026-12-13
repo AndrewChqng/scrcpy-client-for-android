@@ -1,17 +1,9 @@
 package com.scrcpy.remote.wear
 
-import android.net.Uri
 import com.scrcpy.remote.data.MirrorSettings
 import com.scrcpy.remote.data.PlaybackSyncMode
 import com.scrcpy.remote.scrcpy.ScrcpyDeepLinks
-import com.scrcpy.remote.scrcpy.ScrcpyCodecs
 import com.scrcpy.remote.scrcpy.VideoCodec
-
-data class WearConnectTarget(
-    val host: String,
-    val port: Int,
-    val directCompanion: Boolean,
-)
 
 enum class WearDisplayMode(
     val label: String,
@@ -99,10 +91,6 @@ data class WearStreamConfig(
 object WearMirrorDefaults {
     const val DEFAULT_ADB_PORT = ScrcpyDeepLinks.DEFAULT_ADB_PORT
 
-    fun hasHardwareDecoder(codec: VideoCodec): Boolean {
-        return ScrcpyCodecs.hasHardwareDecoder(codec)
-    }
-
     fun toMirrorSettings(config: WearStreamConfig = WearStreamConfig()): MirrorSettings = MirrorSettings(
         maxSize = config.maxSize,
         videoBitRateMbps = (config.bitRateKbps / 1000).coerceIn(1, 30),
@@ -120,14 +108,4 @@ object WearMirrorDefaults {
             videoBitRate = config.bitRateKbps * 1_000,
             videoCodecOptions = config.videoCodecOptions,
         )
-
-    /**
-     * Parses `scrcpy://connect?host=...&port=...` or `scrcpy://direct?host=...&port=...`.
-     */
-    fun parseConnectDeepLink(uri: Uri?): WearConnectTarget? = parseConnectDeepLink(uri?.toString())
-
-    fun parseConnectDeepLink(rawUri: String?): WearConnectTarget? {
-        val deepLink = ScrcpyDeepLinks.parse(rawUri) ?: return null
-        return WearConnectTarget(deepLink.host, deepLink.port, deepLink.direct)
-    }
 }

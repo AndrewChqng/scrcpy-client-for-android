@@ -12,6 +12,7 @@ import com.scrcpy.remote.data.DeviceIcon
 import com.scrcpy.remote.data.DeviceRepository
 import com.scrcpy.remote.data.SavedDevice
 import com.scrcpy.remote.data.sameEndpoint
+import com.scrcpy.remote.scrcpy.ScrcpyCodecs
 import com.scrcpy.remote.scrcpy.VideoCodec
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -91,7 +92,7 @@ class WearMainViewModel(application: Application) : AndroidViewModel(application
         val useH265 = if (probeResult != null) {
             probeResult.codecs.any { it.codec == VideoCodec.H265 && it.phoneHwEncoder && it.watchHwDecoder }
         } else {
-            WearMirrorDefaults.hasHardwareDecoder(VideoCodec.H265)
+            ScrcpyCodecs.hasHardwareDecoder(VideoCodec.H265)
         }
         val preferred = if (useH265) VideoCodec.H265 else VideoCodec.H264
         updateStreamConfig { it.withBluetoothPreset(preferred) }

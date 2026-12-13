@@ -37,14 +37,13 @@ class DirectBridgeProtocolTest {
         assertEquals(DirectBridgeCommand.Control("tok_99"), DirectBridgeProtocol.parseLine(line))
     }
 
-    @Test fun roundTripsNewDisplayAndWmSize() {
+    @Test fun roundTripsWmSize() {
         val options = ScrcpyOptions(
             maxSize = 720,
             videoBitRate = 2_000_000,
             maxFps = 30,
             videoCodec = VideoCodec.H264,
             keepActive = true,
-            newDisplay = "720x720/240",
         )
         val line = DirectBridgeProtocol.formatVideoLine("tok1234", options, wmSize = "1:1")
         assertEquals(
@@ -55,7 +54,6 @@ class DirectBridgeProtocolTest {
                 maxFps = 30,
                 videoCodec = VideoCodec.H264,
                 keepActive = true,
-                newDisplay = "720x720/240",
                 wmSize = "1:1",
             ),
             DirectBridgeProtocol.parseLine(line),
@@ -88,7 +86,6 @@ class DirectBridgeProtocolTest {
         assertNull(DirectBridgeProtocol.parseLine("UNKNOWN tok"))
         assertNull(DirectBridgeProtocol.parseLine("VIDEO tok max_size=notanint"))
         assertNull(DirectBridgeProtocol.parseLine("VIDEO tok wm_size=1080x1080;rm"))
-        assertNull(DirectBridgeProtocol.parseLine("VIDEO tok new_display=bad"))
         assertNull(DirectBridgeProtocol.parseLine("VIDEO tok video_codec_options=bad;cmd"))
     }
 }

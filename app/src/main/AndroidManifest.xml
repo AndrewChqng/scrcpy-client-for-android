@@ -99,11 +99,6 @@
             android:exported="false"
             android:foregroundServiceType="mediaPlayback|dataSync|connectedDevice" />
 
-        <activity
-            android:name=".companion.CompanionMainActivity"
-            android:exported="false"
-            android:theme="@style/Theme.ScrcpyRemote" />
-
         <service
             android:name=".companion.CompanionHostService"
             android:exported="false"

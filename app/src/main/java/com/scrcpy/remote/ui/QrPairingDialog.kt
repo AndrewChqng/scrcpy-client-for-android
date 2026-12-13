@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
+import com.scrcpy.remote.adb.AdbPairingState
 import com.scrcpy.remote.adb.AdbQrCode
 import com.scrcpy.remote.adb.AdbQrPairing
 
@@ -46,7 +47,7 @@ fun renderQrBitmap(content: String, sizePx: Int = 512): Bitmap {
 @Composable
 fun QrPairingDialog(
     pairing: AdbQrPairing,
-    state: PairingState,
+    state: AdbPairingState,
     onRegenerate: () -> Unit,
     onDismiss: () -> Unit,
 ) {

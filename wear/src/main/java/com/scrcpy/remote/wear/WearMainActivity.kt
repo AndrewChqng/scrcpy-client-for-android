@@ -1,6 +1,8 @@
 package com.scrcpy.remote.wear
 
 import com.scrcpy.remote.adb.AdbPairingState
+import com.scrcpy.remote.scrcpy.ScrcpyCodecs
+import com.scrcpy.remote.scrcpy.ScrcpyDeepLinks
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -286,14 +288,14 @@ class WearMainActivity : ComponentActivity() {
     }
 
     private fun handleIntent(intent: Intent?) {
-        val target = WearMirrorDefaults.parseConnectDeepLink(intent?.data) ?: return
+        val target = ScrcpyDeepLinks.parse(intent?.data?.toString()) ?: return
         launchMirror(
             host = target.host,
             port = target.port,
             deviceId = null,
             deviceName = target.host,
             streamConfig = viewModel.streamConfig.value,
-            directCompanion = target.directCompanion,
+            directCompanion = target.direct,
         )
     }
 
@@ -726,7 +728,7 @@ private fun WearStreamSettingsScreen(
                 item {
                     val probedCodec = probeResult?.codecs?.firstOrNull { it.codec == config.videoCodec }
                     val watchHw = probedCodec?.watchHwDecoder ?: remember(config.videoCodec) {
-                        WearMirrorDefaults.hasHardwareDecoder(config.videoCodec)
+                        ScrcpyCodecs.hasHardwareDecoder(config.videoCodec)
                     }
                     val codecDetail = if (probedCodec != null) {
                         "${config.videoCodec.label} · P:${if (probedCodec.phoneHwEncoder) "HW" else "SW"} W:${if (watchHw) "HW" else "SW"}"

@@ -12,7 +12,7 @@ val androidCompileSdk = rootProject.extra["androidCompileSdk"] as Int
 val androidPhoneMinSdk = rootProject.extra["androidPhoneMinSdk"] as Int
 val scrcpyServerVersion = rootProject.extra["scrcpyServerVersion"] as String
 val jvmTargetVersion = rootProject.extra["jvmTarget"] as String
-val javaVersion = JavaVersion.toVersion(jvmTargetVersion)
+val javaVersion = rootProject.extra["javaVersion"] as JavaVersion
 
 // Only publication tasks require private signing material. Local builds use the machine's
 // existing Android debug keystore, never a generated replacement or a publication-key fallback.

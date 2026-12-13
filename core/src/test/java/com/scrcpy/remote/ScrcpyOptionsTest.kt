@@ -192,7 +192,6 @@ class ScrcpyOptionsTest {
             maxFps = 30,
             videoCodec = VideoCodec.H265,
             keepActive = true,
-            newDisplay = "1280x720",
             videoCodecOptions = "priority=0",
         ).toScrcpyOptions(0x1234).toServerArgs()
 
@@ -201,8 +200,6 @@ class ScrcpyOptionsTest {
         assertTrue(args.contains("audio=false"))
         assertTrue(args.contains("video_codec=h265"))
         assertTrue(args.contains("video_codec_options=priority=0"))
-        assertTrue(args.contains("new_display=1280x720"))
-        assertTrue(args.contains("display_ime_policy=local"))
         assertTrue(args.contains("keep_active=true"))
         assertTrue(args.contains("clipboard_autosync=false"))
         assertTrue(args.contains("cleanup=false"))

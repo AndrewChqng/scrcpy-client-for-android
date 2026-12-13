@@ -6,6 +6,7 @@ import com.google.android.gms.tasks.Tasks
 import com.google.android.gms.wearable.ChannelClient
 import com.google.android.gms.wearable.MessageClient
 import com.google.android.gms.wearable.Wearable
+import com.scrcpy.remote.scrcpy.ScrcpySession
 import com.scrcpy.remote.scrcpy.DirectBridgeProtocol
 import com.scrcpy.remote.scrcpy.ScrcpyByteStreams
 import com.scrcpy.remote.scrcpy.ScrcpyOptions
@@ -116,52 +117,20 @@ object WearDataLayerTransport {
         options: ScrcpyOptions,
         wmSize: String?,
         startup: StartupResources,
-    ): ScrcpyByteStreams? {
-        val videoSocket = Socket()
-        val controlSocket = Socket()
-        return try {
-            videoSocket.tcpNoDelay = true
-            videoSocket.soTimeout = 4_000
-            videoSocket.connect(InetSocketAddress(host, port), 1_500)
-
-            val videoOut = videoSocket.getOutputStream()
-            videoOut.write((DirectBridgeProtocol.formatVideoLine(token, options, wmSize = wmSize) + "\n").toByteArray(Charsets.UTF_8))
-            videoOut.flush()
-            val videoIn = videoSocket.getInputStream()
-            val videoReply = DirectBridgeProtocol.readUtf8Line(videoIn)
-            if (videoReply != "OK") {
-                throw IOException(videoReply)
-            }
-
-            controlSocket.tcpNoDelay = true
-            controlSocket.soTimeout = 4_000
-            controlSocket.connect(InetSocketAddress(host, port), 1_500)
-            val controlOut = controlSocket.getOutputStream()
-            controlOut.write((DirectBridgeProtocol.formatControlLine(token) + "\n").toByteArray(Charsets.UTF_8))
-            controlOut.flush()
-            val controlIn = controlSocket.getInputStream()
-            val controlReply = DirectBridgeProtocol.readUtf8Line(controlIn)
-            if (controlReply != "OK") {
-                throw IOException(controlReply)
-            }
-
-            videoSocket.soTimeout = 0
-            controlSocket.soTimeout = 0
-            startup.trackTransport(videoSocket)
-            startup.trackTransport(controlSocket)
-            ScrcpyByteStreams(
-                videoInput = videoIn,
-                controlInput = controlIn,
-                controlOutput = controlOut,
-                closeables = listOf(videoSocket, controlSocket),
-                fallbackDeviceName = host,
-            )
-        } catch (t: Throwable) {
-            Log.d(TAG, "Direct LAN TCP failed ($host:$port), will use Data Layer", t)
-            runCatching { videoSocket.close() }
-            runCatching { controlSocket.close() }
-            null
-        }
+    ): ScrcpyByteStreams? = try {
+        ScrcpySession.openDirectTcpStreams(
+            host = host,
+            port = port,
+            token = token,
+            options = options,
+            wmSize = wmSize,
+            connectTimeoutMs = 1_500,
+            socketTimeoutMs = 4_000,
+            startup = startup,
+        )
+    } catch (t: Throwable) {
+        Log.d(TAG, "Direct LAN TCP failed ($host:$port), will use Data Layer", t)
+        null
     }
 
     private fun openBluetoothChannels(
@@ -188,12 +157,14 @@ object WearDataLayerTransport {
 
             val vOut = Tasks.await(channelClient.getOutputStream(vChan), 5, TimeUnit.SECONDS)
             val vIn = Tasks.await(channelClient.getInputStream(vChan), 5, TimeUnit.SECONDS)
-            vOut.write((DirectBridgeProtocol.formatVideoLine(token, options, wmSize = wmSize) + "\n").toByteArray(Charsets.UTF_8))
-            vOut.flush()
-            val vReply = DirectBridgeProtocol.readUtf8Line(vIn)
-            if (vReply != "OK") {
-                throw IOException(vReply.removePrefix("ERR ").ifBlank { "Phone refused video channel" })
-            }
+            DirectBridgeProtocol.performVideoHandshake(
+                input = vIn,
+                output = vOut,
+                token = token,
+                options = options,
+                wmSize = wmSize,
+                errorFallback = "Phone refused video channel",
+            )
 
             val cChan = Tasks.await(
                 channelClient.openChannel(nodeId, DirectBridgeProtocol.WEAR_PATH_CONTROL),
@@ -206,12 +177,12 @@ object WearDataLayerTransport {
 
             val cOut = Tasks.await(channelClient.getOutputStream(cChan), 5, TimeUnit.SECONDS)
             val cIn = Tasks.await(channelClient.getInputStream(cChan), 5, TimeUnit.SECONDS)
-            cOut.write((DirectBridgeProtocol.formatControlLine(token) + "\n").toByteArray(Charsets.UTF_8))
-            cOut.flush()
-            val cReply = DirectBridgeProtocol.readUtf8Line(cIn)
-            if (cReply != "OK") {
-                throw IOException(cReply.removePrefix("ERR ").ifBlank { "Phone refused control channel" })
-            }
+            DirectBridgeProtocol.performControlHandshake(
+                input = cIn,
+                output = cOut,
+                token = token,
+                errorFallback = "Phone refused control channel",
+            )
 
             return ScrcpyByteStreams(
                 videoInput = vIn,

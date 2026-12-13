@@ -1,5 +1,6 @@
 package com.scrcpy.remote.scrcpy
 
+import com.scrcpy.remote.data.SettingsValidation
 import java.net.URI
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
@@ -110,6 +111,9 @@ object ScrcpyDeepLinks {
         value.takeIf { it.isNotEmpty() && it.all(Char::isDigit) }
             ?.toIntOrNull()?.takeIf { it in 1..65535 }
 
-    private fun isValidHost(value: String): Boolean =
-        value.isNotBlank() && value.none { it.isWhitespace() || it.isISOControl() || it in "/\\@?#[]" }
+    private fun isValidHost(value: String): Boolean {
+        if (value.isBlank() || value.any { it.isWhitespace() || it.isISOControl() || it in "/\\@?#[]" }) return false
+        if ('%' in value && ':' !in value) return false
+        return SettingsValidation.endpointError(value, DEFAULT_ADB_PORT) == null
+    }
 }

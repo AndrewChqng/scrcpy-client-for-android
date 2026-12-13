@@ -761,13 +761,12 @@ internal fun isConnectionLink(action: String?, data: android.net.Uri?): Boolean 
 internal fun parseLinkEndpoint(value: String?): LinkEndpoint? {
     val deepLink = ScrcpyDeepLinks.parse(value) ?: return null
     if (deepLink.direct) return null
-    val host = validatedLinkHost(deepLink.host) ?: return null
     if (deepLink.authority != "connect") {
-        return if (deepLink.parameters.isEmpty()) LinkEndpoint(host, deepLink.port) else null
+        return if (deepLink.parameters.isEmpty()) LinkEndpoint(deepLink.host, deepLink.port) else null
     }
     if (deepLink.parameters.keys.any { it !in LINK_PARAMETERS }) return null
     val request = LinkRequest.parse(deepLink.parameters) ?: return null
-    return LinkEndpoint(host, deepLink.port, validatedLinkName(deepLink.parameters["name"]), request)
+    return LinkEndpoint(deepLink.host, deepLink.port, validatedLinkName(deepLink.parameters["name"]), request)
 }
 
 /**
@@ -814,16 +813,6 @@ internal fun linkRequestSummary(link: LinkEndpoint): String? {
     }
     if (parts.isEmpty()) return null
     return stringResource(R.string.link_request_summary, parts.joinToString(", "))
-}
-
-private fun validatedLinkHost(value: String): String? {
-    val host = value.removeSurrounding("[", "]")
-    if (host.isBlank() || host.any { it.isWhitespace() || it.isISOControl() || it in "/\\@?#[]" }) return null
-    // `%` is the one character that has to be judged rather than banned outright: it introduces a
-    // zone in a link-local IPv6 address, which the typed-address validator already accepts, but
-    // anywhere else it is a leftover from a malformed encoding.
-    if ('%' in host && ':' !in host) return null
-    return host.takeIf { SettingsValidation.endpointError(it, 5555) == null }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
