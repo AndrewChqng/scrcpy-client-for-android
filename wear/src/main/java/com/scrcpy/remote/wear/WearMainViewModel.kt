@@ -12,6 +12,7 @@ import com.scrcpy.remote.data.DeviceIcon
 import com.scrcpy.remote.data.DeviceRepository
 import com.scrcpy.remote.data.SavedDevice
 import com.scrcpy.remote.data.sameEndpoint
+import com.scrcpy.remote.scrcpy.DirectBridgeProtocol
 import com.scrcpy.remote.scrcpy.ScrcpyCodecs
 import com.scrcpy.remote.scrcpy.VideoCodec
 import kotlinx.coroutines.Job
@@ -203,9 +204,50 @@ class WearMainViewModel(application: Application) : AndroidViewModel(application
         return WearStreamConfig(maxSize, bitRateKbps, maxFps, codec, displayMode, lowBandwidthMode)
     }
 
-    private companion object {
+    fun saveLastDevice(
+        host: String,
+        port: Int,
+        deviceId: String?,
+        deviceName: String,
+        directCompanion: Boolean,
+        wearNodeId: String?,
+    ) {
+        prefs.edit()
+            .putString(KEY_LAST_HOST, host)
+            .putInt(KEY_LAST_PORT, port)
+            .putString(KEY_LAST_DEVICE_ID, deviceId)
+            .putString(KEY_LAST_DEVICE_NAME, deviceName)
+            .putBoolean(KEY_LAST_DIRECT, directCompanion)
+            .putString(KEY_LAST_WEAR_NODE, wearNodeId)
+            .apply()
+    }
+
+    fun loadLastDevice(): WearConnectRequest? {
+        val host = prefs.getString(KEY_LAST_HOST, null)?.takeIf { it.isNotBlank() } ?: return null
+        val port = prefs.getInt(KEY_LAST_PORT, DirectBridgeProtocol.DEFAULT_PORT)
+        val deviceId = prefs.getString(KEY_LAST_DEVICE_ID, null)
+        val deviceName = prefs.getString(KEY_LAST_DEVICE_NAME, null)?.takeIf { it.isNotBlank() } ?: host
+        val directCompanion = prefs.getBoolean(KEY_LAST_DIRECT, false)
+        val wearNodeId = prefs.getString(KEY_LAST_WEAR_NODE, null)?.takeIf { it.isNotBlank() }
+        return WearConnectRequest(
+            host = host,
+            port = port,
+            deviceId = deviceId,
+            deviceName = deviceName,
+            directCompanion = directCompanion,
+            wearNodeId = wearNodeId,
+        )
+    }
+
+    internal companion object {
         const val PREFS_NAME = "wear_mirror_prefs"
         const val KEY_CONFIG_JSON = "stream_config_json"
+        const val KEY_LAST_HOST = "last_device_host"
+        const val KEY_LAST_PORT = "last_device_port"
+        const val KEY_LAST_DEVICE_ID = "last_device_id"
+        const val KEY_LAST_DEVICE_NAME = "last_device_name"
+        const val KEY_LAST_DIRECT = "last_device_direct"
+        const val KEY_LAST_WEAR_NODE = "last_device_wear_node"
         const val KEY_MAX_SIZE = "max_size"
         const val KEY_BITRATE_KBPS = "bitrate_kbps"
         const val KEY_BITRATE_MBPS_LEGACY = "bitrate_mbps"

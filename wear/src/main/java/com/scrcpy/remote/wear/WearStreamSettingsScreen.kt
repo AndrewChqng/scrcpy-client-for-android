@@ -30,16 +30,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.AspectRatio
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Link
-import androidx.compose.material.icons.filled.PhoneAndroid
-import androidx.compose.material.icons.filled.PhotoSizeSelectLarge
-import androidx.compose.material.icons.filled.Remove
-import androidx.compose.material.icons.filled.Speed
-import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material.icons.filled.VideoSettings
-import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -172,7 +163,7 @@ internal fun WearStreamSettingsScreen(
                             onClick = onConfirmConnect,
                             label = { Text(stringResource(R.string.connect_action)) },
                             secondaryLabel = { Text(config.summary, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                            icon = { Icon(Icons.Default.PhoneAndroid, contentDescription = null) },
+                            icon = { Icon(WearIcons.PhoneAndroid, contentDescription = null) },
                             colors = ChipDefaults.primaryChipColors(),
                         )
                     }
@@ -181,7 +172,7 @@ internal fun WearStreamSettingsScreen(
                     LongPressWearChip(
                         label = "Sent Resolution",
                         secondaryLabel = "${config.maxSize}p (no audio)",
-                        icon = Icons.Default.PhotoSizeSelectLarge,
+                        icon = WearIcons.PhotoSizeSelectLarge,
                         steps = resSliderSteps,
                         currentValue = config.maxSize,
                         onClick = {
@@ -201,7 +192,7 @@ internal fun WearStreamSettingsScreen(
                     LongPressWearChip(
                         label = "Bitrate",
                         secondaryLabel = WearStreamConfig.formatBitrateKbps(config.bitRateKbps),
-                        icon = Icons.Default.Speed,
+                        icon = WearIcons.Speed,
                         steps = WearStreamConfig.BITRATE_SLIDER_STEPS,
                         currentValue = config.bitRateKbps,
                         onClick = onCycleBitrate,
@@ -214,7 +205,7 @@ internal fun WearStreamSettingsScreen(
                     LongPressWearChip(
                         label = "Max FPS",
                         secondaryLabel = "${config.maxFps} fps",
-                        icon = Icons.Default.VideoSettings,
+                        icon = WearIcons.VideoSettings,
                         steps = WearStreamConfig.FPS_SLIDER_STEPS,
                         currentValue = config.maxFps,
                         onClick = onCycleFps,
@@ -246,7 +237,7 @@ internal fun WearStreamSettingsScreen(
                         },
                         label = { Text("Video Codec") },
                         secondaryLabel = { Text(codecDetail, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                        icon = { Icon(Icons.Default.Tune, contentDescription = null) },
+                        icon = { Icon(WearIcons.Tune, contentDescription = null) },
                         colors = ChipDefaults.secondaryChipColors(),
                     )
                 }
@@ -257,7 +248,7 @@ internal fun WearStreamSettingsScreen(
                         onClick = onCycleDisplayMode,
                         label = { Text("Screen Ratio") },
                         secondaryLabel = { Text(ratioDetail, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                        icon = { Icon(Icons.Default.AspectRatio, contentDescription = null) },
+                        icon = { Icon(WearIcons.AspectRatio, contentDescription = null) },
                         colors = ChipDefaults.secondaryChipColors(),
                     )
                 }
@@ -277,7 +268,7 @@ internal fun WearStreamSettingsScreen(
                                 overflow = TextOverflow.Ellipsis,
                             )
                         },
-                        icon = { Icon(Icons.Default.Speed, contentDescription = null) },
+                        icon = { Icon(WearIcons.Speed, contentDescription = null) },
                         colors = if (config.lowBandwidthMode) {
                             ChipDefaults.primaryChipColors()
                         } else {
@@ -297,7 +288,7 @@ internal fun WearStreamSettingsScreen(
                                 overflow = TextOverflow.Ellipsis,
                             )
                         },
-                        icon = { Icon(Icons.Default.Tune, contentDescription = null) },
+                        icon = { Icon(WearIcons.Tune, contentDescription = null) },
                         colors = ChipDefaults.secondaryChipColors(),
                     )
                 }

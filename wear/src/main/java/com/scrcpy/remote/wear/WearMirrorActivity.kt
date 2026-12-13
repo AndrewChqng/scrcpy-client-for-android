@@ -24,13 +24,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.MoreHoriz
-import androidx.compose.material.icons.filled.Mouse
-import androidx.compose.material.icons.filled.PowerSettingsNew
-import androidx.compose.material.icons.filled.ZoomIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -319,7 +314,7 @@ class WearMirrorActivity : ComponentActivity() {
                                     ),
                                 ) {
                                     Icon(
-                                        Icons.Default.MoreHoriz,
+                                        WearIcons.MoreHoriz,
                                         contentDescription = "Controls",
                                         modifier = Modifier.size(16.dp),
                                     )
@@ -517,22 +512,22 @@ private fun WearControlOverlay(
         ) {
             OverlayIconButton(Icons.AutoMirrored.Filled.ArrowBack, "Back", onBackKey)
             OverlayIconButton(Icons.Default.Home, "Home", onHomeKey)
-            OverlayIconButton(Icons.Default.Apps, "Recents", onRecentsKey)
+            OverlayIconButton(WearIcons.Apps, "Recents", onRecentsKey)
         }
         Spacer(Modifier.height(8.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceEvenly,
         ) {
-            OverlayIconButton(Icons.Default.PowerSettingsNew, "Power", onPowerKey)
+            OverlayIconButton(WearIcons.PowerSettingsNew, "Power", onPowerKey)
             OverlayIconButton(
-                icon = Icons.Default.ZoomIn,
+                icon = WearIcons.ZoomIn,
                 desc = "Zoom ${zoomLevel}x",
                 active = zoomLevel > 1f,
                 onClick = onCycleZoom,
             )
             OverlayIconButton(
-                icon = Icons.Default.Mouse,
+                icon = WearIcons.Mouse,
                 desc = "Cursor",
                 active = precisionCursor,
                 onClick = onToggleCursor,

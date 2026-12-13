@@ -30,16 +30,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.AspectRatio
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Link
-import androidx.compose.material.icons.filled.PhoneAndroid
-import androidx.compose.material.icons.filled.PhotoSizeSelectLarge
-import androidx.compose.material.icons.filled.Remove
-import androidx.compose.material.icons.filled.Speed
-import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material.icons.filled.VideoSettings
-import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -118,6 +109,23 @@ class WearMainActivity : ComponentActivity() {
                 fun beginProbe(req: WearConnectRequest) {
                     viewModel.startProbe(req)
                     screen = WearScreen.DeviceCheck(req)
+                }
+
+                LaunchedEffect(Unit) {
+                    if (intent?.getBooleanExtra(EXTRA_AUTO_CONNECT_LAST, false) == true) {
+                        intent.removeExtra(EXTRA_AUTO_CONNECT_LAST)
+                        viewModel.loadLastDevice()?.let { last ->
+                            launchMirror(
+                                host = last.host,
+                                port = last.port,
+                                deviceId = last.deviceId,
+                                deviceName = last.deviceName,
+                                streamConfig = streamConfig,
+                                directCompanion = last.directCompanion,
+                                wearNodeId = last.wearNodeId,
+                            )
+                        }
+                    }
                 }
 
                 when (val current = screen) {
@@ -308,6 +316,7 @@ class WearMainActivity : ComponentActivity() {
         directCompanion: Boolean,
         wearNodeId: String? = null,
     ) {
+        viewModel.saveLastDevice(host, port, deviceId, deviceName, directCompanion, wearNodeId)
         startActivity(
             WearMirrorActivity.createIntent(
                 context = this,
@@ -320,6 +329,10 @@ class WearMainActivity : ComponentActivity() {
                 wearNodeId = wearNodeId,
             ),
         )
+    }
+
+    companion object {
+        const val EXTRA_AUTO_CONNECT_LAST = "auto_connect_last"
     }
 }
 

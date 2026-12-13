@@ -30,16 +30,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.AspectRatio
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Link
-import androidx.compose.material.icons.filled.PhoneAndroid
-import androidx.compose.material.icons.filled.PhotoSizeSelectLarge
-import androidx.compose.material.icons.filled.Remove
-import androidx.compose.material.icons.filled.Speed
-import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material.icons.filled.VideoSettings
-import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -126,7 +117,7 @@ internal fun WearHomeScreen(
                         onClick = { onConnectPairedPhone(pairedPhone) },
                         label = { Text(pairedPhone.displayName, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         secondaryLabel = { Text("Data Layer (Wi-Fi / BT)", maxLines = 1) },
-                        icon = { Icon(Icons.Default.PhoneAndroid, contentDescription = null) },
+                        icon = { Icon(WearIcons.PhoneAndroid, contentDescription = null) },
                         colors = ChipDefaults.primaryChipColors(),
                     )
                 }
@@ -156,7 +147,7 @@ internal fun WearHomeScreen(
                             onClick = { onConnectSaved(device) },
                             label = { Text(device.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                             secondaryLabel = { Text(device.address, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                            icon = { Icon(Icons.Default.PhoneAndroid, contentDescription = null) },
+                            icon = { Icon(WearIcons.PhoneAndroid, contentDescription = null) },
                             colors = ChipDefaults.primaryChipColors(),
                         )
                         Button(
@@ -211,9 +202,9 @@ internal fun WearHomeScreen(
                         icon = {
                             Icon(
                                 when {
-                                    isCompanion -> Icons.Default.PhoneAndroid
-                                    isPair -> Icons.Default.Link
-                                    else -> Icons.Default.Wifi
+                                    isCompanion -> WearIcons.PhoneAndroid
+                                    isPair -> WearIcons.Link
+                                    else -> WearIcons.Wifi
                                 },
                                 contentDescription = null,
                             )
@@ -240,7 +231,7 @@ internal fun WearHomeScreen(
                     modifier = Modifier.fillMaxWidth(),
                     onClick = onOpenPair,
                     label = { Text(stringResource(R.string.pair_device)) },
-                    icon = { Icon(Icons.Default.Link, contentDescription = null) },
+                    icon = { Icon(WearIcons.Link, contentDescription = null) },
                     colors = ChipDefaults.secondaryChipColors(),
                 )
             }
@@ -250,7 +241,7 @@ internal fun WearHomeScreen(
                     onClick = onCycleDisplayMode,
                     label = { Text("Screen Ratio") },
                     secondaryLabel = { Text(streamConfig.displayMode.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    icon = { Icon(Icons.Default.AspectRatio, contentDescription = null) },
+                    icon = { Icon(WearIcons.AspectRatio, contentDescription = null) },
                     colors = ChipDefaults.secondaryChipColors(),
                 )
             }
@@ -260,7 +251,7 @@ internal fun WearHomeScreen(
                     onClick = onOpenStreamSettings,
                     label = { Text("Stream Settings") },
                     secondaryLabel = { Text(streamConfig.summary, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    icon = { Icon(Icons.Default.Tune, contentDescription = null) },
+                    icon = { Icon(WearIcons.Tune, contentDescription = null) },
                     colors = ChipDefaults.secondaryChipColors(),
                 )
             }
