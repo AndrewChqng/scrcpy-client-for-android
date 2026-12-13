@@ -6,7 +6,9 @@ import android.os.Build
 import com.scrcpy.remote.scrcpy.DirectBridgeCommand
 import com.scrcpy.remote.scrcpy.DirectBridgeProtocol
 import com.scrcpy.remote.scrcpy.ProbeResponse
+import com.scrcpy.remote.scrcpy.DisplayResize
 import com.scrcpy.remote.scrcpy.ScrcpyCodecs
+import com.scrcpy.remote.scrcpy.copyFlushing
 import com.scrcpy.remote.scrcpy.toScrcpyOptions
 import java.io.ByteArrayOutputStream
 import java.io.Closeable
@@ -225,25 +227,14 @@ class ScrcpyTcpBridge(
         }
     }
 
-    private fun resolveWmSize(spec: String): String? {
-        if (spec != "1:1" && spec != "3:4") return spec
-        val physical = readPhysicalSize() ?: return null
-        val w = minOf(physical.first, physical.second)
-        val h = maxOf(physical.first, physical.second)
-        val targetH = when (spec) {
-            "1:1" -> w
-            "3:4" -> (w * 4 / 3).coerceAtMost(h)
-            else -> return null
-        }
-        return "${w}x${targetH}"
-    }
+    private fun resolveWmSize(spec: String): String? =
+        DisplayResize.resolve(spec, if (spec == "1:1" || spec == "3:4") readPhysicalSize() else null)
 
     private fun readPhysicalSize(): Pair<Int, Int>? = runCatching {
         val proc = ProcessBuilder("wm", "size").redirectErrorStream(true).start()
         val out = proc.inputStream.bufferedReader().use { it.readText() }
         proc.waitFor(2, java.util.concurrent.TimeUnit.SECONDS)
-        val match = Regex("Physical size:\\s*(\\d+)x(\\d+)").find(out) ?: return null
-        match.groupValues[1].toInt() to match.groupValues[2].toInt()
+        DisplayResize.parsePhysicalSize(out)
     }.getOrNull()
 
     private fun runWmSize(arg: String): Boolean = runCatching {
@@ -305,7 +296,7 @@ class ScrcpyTcpBridge(
 
         val reverse = Thread({
             try {
-                copyStream(tcpIn, localOut)
+                copyFlushing(tcpIn, localOut)
             } catch (_: Throwable) {
             } finally {
                 onDone()
@@ -316,21 +307,11 @@ class ScrcpyTcpBridge(
         }
 
         try {
-            copyStream(localIn, tcpOut)
+            copyFlushing(localIn, tcpOut)
         } catch (_: Throwable) {
         } finally {
             onDone()
             runCatching { reverse.join(300) }
-        }
-    }
-
-    private fun copyStream(input: InputStream, output: OutputStream) {
-        val buffer = ByteArray(32 * 1024)
-        while (true) {
-            val read = input.read(buffer)
-            if (read <= 0) break
-            output.write(buffer, 0, read)
-            output.flush()
         }
     }
 

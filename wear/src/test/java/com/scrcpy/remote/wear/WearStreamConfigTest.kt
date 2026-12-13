@@ -9,7 +9,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-class WearMirrorDefaultsTest {
+class WearStreamConfigTest {
 
     @Test fun streamConfigOptionsCycleInOrder() {
         var config = WearStreamConfig()

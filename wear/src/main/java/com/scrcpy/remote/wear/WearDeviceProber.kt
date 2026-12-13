@@ -5,6 +5,7 @@ import com.google.android.gms.tasks.Tasks
 import com.google.android.gms.wearable.Wearable
 import com.scrcpy.remote.adb.AdbDeviceConnection
 import com.scrcpy.remote.scrcpy.DirectBridgeProtocol
+import com.scrcpy.remote.scrcpy.DisplayResize
 import com.scrcpy.remote.scrcpy.ProbeResponse
 import com.scrcpy.remote.scrcpy.ScrcpyCodecs
 import com.scrcpy.remote.scrcpy.VideoCodec
@@ -143,9 +144,9 @@ object WearDeviceProber {
             onStatus("Querying display & codecs…")
             val wmOut = runCatching { adb.runShellCommand("wm size", 4_000) }.getOrDefault("")
             val modelOut = runCatching { adb.runShellCommand("getprop ro.product.model", 3_000) }.getOrDefault("")
-            val match = Regex("Physical size:\\s*(\\d+)x(\\d+)").find(wmOut)
-            val width = match?.groupValues?.get(1)?.toIntOrNull() ?: 0
-            val height = match?.groupValues?.get(2)?.toIntOrNull() ?: 0
+            val physical = DisplayResize.parsePhysicalSize(wmOut)
+            val width = physical?.first ?: 0
+            val height = physical?.second ?: 0
             val model = modelOut.trim().ifBlank { request.deviceName }
             val watchDecoders = VideoCodec.supported().toSet()
             val codecs = WearStreamConfig.CODEC_OPTIONS

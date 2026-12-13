@@ -7,6 +7,7 @@ import com.google.android.gms.wearable.MessageEvent
 import com.google.android.gms.wearable.Wearable
 import com.google.android.gms.wearable.WearableListenerService
 import com.scrcpy.remote.scrcpy.DirectBridgeProtocol
+import com.scrcpy.remote.scrcpy.copyFlushing
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -78,7 +79,7 @@ class CompanionWearListenerService : WearableListenerService() {
 
                 val upstream = Thread({
                     try {
-                        copyStream(channelIn, tcpOut)
+                        copyFlushing(channelIn, tcpOut)
                     } catch (_: Throwable) {
                     } finally {
                         closeBoth()
@@ -89,7 +90,7 @@ class CompanionWearListenerService : WearableListenerService() {
                 }
 
                 try {
-                    copyStream(tcpIn, channelOut)
+                    copyFlushing(tcpIn, channelOut)
                 } catch (_: Throwable) {
                 } finally {
                     closeBoth()
@@ -117,16 +118,6 @@ class CompanionWearListenerService : WearableListenerService() {
         return withTimeoutOrNull(8_000L) {
             CompanionHostService.state.first { it.running || (!it.starting && it.error != null) }
         } ?: CompanionHostService.state.value
-    }
-
-    private fun copyStream(input: InputStream, output: OutputStream) {
-        val buffer = ByteArray(32 * 1024)
-        while (true) {
-            val read = input.read(buffer)
-            if (read <= 0) break
-            output.write(buffer, 0, read)
-            output.flush()
-        }
     }
 
     private companion object {

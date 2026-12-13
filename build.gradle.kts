@@ -38,4 +38,6 @@ extra["androidCompileSdk"] = 36
 extra["androidPhoneMinSdk"] = 26
 extra["androidWearMinSdk"] = 30
 extra["jvmTarget"] = "17"
+extra["appVersionCode"] = 86
+extra["appVersionName"] = "3.5.7"
 extra["javaVersion"] = JavaVersion.toVersion("17")

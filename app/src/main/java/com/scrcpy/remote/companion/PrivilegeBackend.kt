@@ -8,6 +8,7 @@ import android.os.IBinder
 import android.os.ParcelFileDescriptor
 import android.util.Log
 import com.scrcpy.remote.BuildConfig
+import com.scrcpy.remote.scrcpy.ScrcpyOptions
 import com.scrcpy.remote.scrcpy.ScrcpyServerVersion
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -175,9 +176,9 @@ class PrivilegeBackend(private val context: Context) {
     private fun startViaRoot(cachedJar: File, port: Int): Int {
         val apkPath = context.applicationInfo.sourceDir
         val cmd = buildString {
-            append("cp ").append(shellQuote(cachedJar.absolutePath)).append(' ').append(REMOTE_SERVER_JAR)
+            append("cp ").append(ScrcpyOptions.shellQuote(cachedJar.absolutePath)).append(' ').append(REMOTE_SERVER_JAR)
             append(" && chmod 644 ").append(REMOTE_SERVER_JAR)
-            append(" && CLASSPATH=").append(shellQuote(apkPath))
+            append(" && CLASSPATH=").append(ScrcpyOptions.shellQuote(apkPath))
             append(" exec app_process / com.scrcpy.remote.companion.RootBridgeMain ")
             append(REMOTE_SERVER_JAR).append(' ').append(port)
         }
@@ -208,7 +209,6 @@ class PrivilegeBackend(private val context: Context) {
         throw IOException(output.toString().trim().ifEmpty { "Root bridge failed to start" })
     }
 
-    private fun shellQuote(value: String): String = "'" + value.replace("'", "'\\''") + "'"
 
     companion object {
         private const val TAG = "PrivilegeBackend"

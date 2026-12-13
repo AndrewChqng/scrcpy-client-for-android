@@ -26,8 +26,8 @@ android {
         applicationId = "com.andrewchqng.scrcpyremote"
         minSdk = androidWearMinSdk
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = rootProject.extra["appVersionCode"] as Int
+        versionName = rootProject.extra["appVersionName"] as String
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -83,7 +83,6 @@ kotlin {
 
 dependencies {
     implementation(project(":core"))
-    implementation(project(":libadb"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
@@ -96,8 +95,6 @@ dependencies {
     implementation(libs.androidx.wear.compose.foundation)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.play.services.wearable)
-    implementation(libs.conscrypt.android)
-    implementation(libs.bouncycastle.pkix)
 
     testImplementation(libs.junit)
 }
