@@ -101,6 +101,7 @@ internal fun WearDeviceCheckScreen(
     onResetDefaults: () -> Unit,
     onConfirmConnect: (DeviceProbeResult) -> Unit,
     onBack: () -> Unit,
+    viewModel: WearMainViewModel? = null,
 ) {
     when (probeState) {
         WearProbeState.Idle, is WearProbeState.Probing -> {
@@ -167,6 +168,7 @@ internal fun WearDeviceCheckScreen(
                 onResetDefaults = onResetDefaults,
                 onConfirmConnect = { onConfirmConnect(probeState.result) },
                 onBack = onBack,
+                viewModel = viewModel,
             )
         }
     }

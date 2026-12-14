@@ -73,16 +73,11 @@ class WearMirrorActivity : ComponentActivity() {
         val deviceId = intent.getStringExtra(EXTRA_DEVICE_ID)
         val directCompanion = intent.getBooleanExtra(EXTRA_DIRECT_COMPANION, false)
         val wearNodeId = intent.getStringExtra(EXTRA_WEAR_NODE_ID)?.takeIf { it.isNotBlank() }
-        val maxSize = intent.getIntExtra(EXTRA_MAX_SIZE, WearStreamConfig.DEFAULT_MAX_SIZE)
-        val bitRateKbps = intent.getIntExtra(EXTRA_BITRATE_KBPS, WearStreamConfig.DEFAULT_BITRATE_KBPS)
-        val maxFps = intent.getIntExtra(EXTRA_MAX_FPS, WearStreamConfig.DEFAULT_MAX_FPS)
-        val codecName = intent.getStringExtra(EXTRA_VIDEO_CODEC)
-        val videoCodec = WearStreamConfig.CODEC_OPTIONS.firstOrNull { it.name == codecName }
-            ?: WearStreamConfig.DEFAULT_VIDEO_CODEC
-        val displayModeName = intent.getStringExtra(EXTRA_DISPLAY_MODE)
-        val displayMode = WearDisplayMode.entries.firstOrNull { it.name == displayModeName } ?: WearDisplayMode.NATIVE
-        val lowBandwidthMode = intent.getBooleanExtra(EXTRA_LOW_BANDWIDTH, false)
-        val streamConfig = WearStreamConfig(maxSize, bitRateKbps, maxFps, videoCodec, displayMode, lowBandwidthMode)
+        val phoneWidth = intent.getIntExtra(EXTRA_PHONE_WIDTH, 0)
+        val phoneHeight = intent.getIntExtra(EXTRA_PHONE_HEIGHT, 0)
+        val streamConfig = intent.getStringExtra(EXTRA_STREAM_CONFIG_JSON)
+            ?.let(::parseWearStreamConfig)
+            ?: WearStreamConfig()
 
         if (host == null && wearNodeId == null) {
             finish()
@@ -90,8 +85,8 @@ class WearMirrorActivity : ComponentActivity() {
         }
 
         val settings = WearMirrorDefaults.toMirrorSettings(streamConfig)
-        val options = WearMirrorDefaults.toScrcpyOptions(streamConfig)
-        val wmSize = displayMode.physicalResize
+        val options = WearMirrorDefaults.toScrcpyOptions(streamConfig, phoneWidth, phoneHeight)
+        val wmSize = streamConfig.displayMode.physicalResize
         var transportLabel by mutableStateOf(
             when {
                 wearNodeId != null -> "Data Layer"
@@ -131,7 +126,7 @@ class WearMirrorActivity : ComponentActivity() {
                 var mirrorViewRef by remember { mutableStateOf<ScrcpyMirrorView?>(null) }
                 val focusRequester = remember { FocusRequester() }
 
-                val adaptive = streamConfig.lowBandwidthMode
+                val adaptive = streamConfig.adaptiveBitrate
                 LaunchedEffect(showControls, adaptive) {
                     viewModel.setStatsWatched(showControls || adaptive)
                 }
@@ -424,7 +419,9 @@ class WearMirrorActivity : ComponentActivity() {
         private const val EXTRA_DISPLAY_MODE = "display_mode"
         private const val EXTRA_DIRECT_COMPANION = "direct_companion"
         private const val EXTRA_WEAR_NODE_ID = "wear_node_id"
-        private const val EXTRA_LOW_BANDWIDTH = "low_bandwidth_mode"
+        private const val EXTRA_STREAM_CONFIG_JSON = "stream_config_json"
+        private const val EXTRA_PHONE_WIDTH = "phone_width"
+        private const val EXTRA_PHONE_HEIGHT = "phone_height"
 
         fun createIntent(
             context: Context,
@@ -435,18 +432,17 @@ class WearMirrorActivity : ComponentActivity() {
             streamConfig: WearStreamConfig,
             directCompanion: Boolean = false,
             wearNodeId: String? = null,
+            phoneWidth: Int = 0,
+            phoneHeight: Int = 0,
         ): Intent = Intent(context, WearMirrorActivity::class.java).apply {
             putExtra(EXTRA_HOST, host)
             putExtra(EXTRA_PORT, port)
             putExtra(EXTRA_DEVICE_ID, deviceId)
             putExtra(EXTRA_DEVICE_NAME, deviceName)
-            putExtra(EXTRA_MAX_SIZE, streamConfig.maxSize)
-            putExtra(EXTRA_BITRATE_KBPS, streamConfig.bitRateKbps)
-            putExtra(EXTRA_MAX_FPS, streamConfig.maxFps)
-            putExtra(EXTRA_VIDEO_CODEC, streamConfig.videoCodec.name)
-            putExtra(EXTRA_DISPLAY_MODE, streamConfig.displayMode.name)
-            putExtra(EXTRA_LOW_BANDWIDTH, streamConfig.lowBandwidthMode)
+            putExtra(EXTRA_STREAM_CONFIG_JSON, streamConfig.toJson())
             putExtra(EXTRA_DIRECT_COMPANION, directCompanion)
+            putExtra(EXTRA_PHONE_WIDTH, phoneWidth)
+            putExtra(EXTRA_PHONE_HEIGHT, phoneHeight)
             if (wearNodeId != null) putExtra(EXTRA_WEAR_NODE_ID, wearNodeId)
         }
     }

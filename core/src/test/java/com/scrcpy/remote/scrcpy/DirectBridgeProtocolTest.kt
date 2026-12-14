@@ -27,6 +27,7 @@ class DirectBridgeProtocolTest {
                 videoCodec = VideoCodec.H264,
                 keepActive = true,
                 videoCodecOptions = "bitrate-mode=2,i-frame-interval=10,max-bframes=0,low-latency=1,priority=0",
+                clipboardAutosync = true,
             ),
             parsed,
         )
@@ -55,6 +56,7 @@ class DirectBridgeProtocolTest {
                 videoCodec = VideoCodec.H264,
                 keepActive = true,
                 wmSize = "1:1",
+                clipboardAutosync = true,
             ),
             DirectBridgeProtocol.parseLine(line),
         )

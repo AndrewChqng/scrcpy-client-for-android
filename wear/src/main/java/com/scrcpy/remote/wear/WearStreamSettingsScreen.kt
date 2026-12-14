@@ -101,6 +101,7 @@ internal fun WearStreamSettingsScreen(
     onResetDefaults: () -> Unit,
     onConfirmConnect: (() -> Unit)? = null,
     onBack: () -> Unit,
+    viewModel: WearMainViewModel? = null,
 ) {
     val listState = rememberScalingLazyListState()
     var sliderTarget by remember { mutableStateOf<SliderTarget?>(null) }
@@ -292,6 +293,141 @@ internal fun WearStreamSettingsScreen(
                         colors = ChipDefaults.secondaryChipColors(),
                     )
                 }
+                if (viewModel != null) {
+                    item { ListHeader { Text("Display & Input") } }
+                    item {
+                        Chip(
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = { viewModel.cycleOrientationLock() },
+                            label = { Text("Orientation") },
+                            secondaryLabel = { Text(config.orientationLock.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                            icon = { Icon(WearIcons.AspectRatio, contentDescription = null) },
+                            colors = ChipDefaults.secondaryChipColors(),
+                        )
+                    }
+                    item {
+                        Chip(
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = { viewModel.cycleCropMode() },
+                            label = { Text("Crop") },
+                            secondaryLabel = { Text(config.cropMode.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                            icon = { Icon(WearIcons.PhotoSizeSelectLarge, contentDescription = null) },
+                            colors = ChipDefaults.secondaryChipColors(),
+                        )
+                    }
+                    item {
+                        Chip(
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = { viewModel.toggleTurnScreenOff() },
+                            label = { Text("Phone Screen Off") },
+                            secondaryLabel = { Text(if (config.turnScreenOff) "On (keep phone dark)" else "Off") },
+                            icon = { Icon(WearIcons.PhoneAndroid, contentDescription = null) },
+                            colors = if (config.turnScreenOff) ChipDefaults.primaryChipColors() else ChipDefaults.secondaryChipColors(),
+                        )
+                    }
+                    item {
+                        Chip(
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = { viewModel.togglePowerOffOnClose() },
+                            label = { Text("Lock on Close") },
+                            secondaryLabel = { Text(if (config.powerOffOnClose) "On" else "Off") },
+                            icon = { Icon(WearIcons.PowerSettingsNew, contentDescription = null) },
+                            colors = if (config.powerOffOnClose) ChipDefaults.primaryChipColors() else ChipDefaults.secondaryChipColors(),
+                        )
+                    }
+                    item {
+                        Chip(
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = { viewModel.toggleStayAwake() },
+                            label = { Text("Stay Awake") },
+                            secondaryLabel = { Text(if (config.stayAwake) "On" else "Off") },
+                            icon = { Icon(WearIcons.PhoneAndroid, contentDescription = null) },
+                            colors = if (config.stayAwake) ChipDefaults.primaryChipColors() else ChipDefaults.secondaryChipColors(),
+                        )
+                    }
+                    item {
+                        Chip(
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = { viewModel.toggleShowTouches() },
+                            label = { Text("Show Touches") },
+                            secondaryLabel = { Text(if (config.showTouches) "On" else "Off") },
+                            icon = { Icon(WearIcons.Mouse, contentDescription = null) },
+                            colors = if (config.showTouches) ChipDefaults.primaryChipColors() else ChipDefaults.secondaryChipColors(),
+                        )
+                    }
+                    item {
+                        Chip(
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = { viewModel.toggleViewOnly() },
+                            label = { Text("View Only") },
+                            secondaryLabel = { Text(if (config.viewOnly) "On (no touch)" else "Off (touch enabled)") },
+                            icon = { Icon(WearIcons.ZoomIn, contentDescription = null) },
+                            colors = if (config.viewOnly) ChipDefaults.primaryChipColors() else ChipDefaults.secondaryChipColors(),
+                        )
+                    }
+                    item {
+                        Chip(
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = { viewModel.toggleClipboardAutosync() },
+                            label = { Text("Clipboard Sync") },
+                            secondaryLabel = { Text(if (config.clipboardAutosync) "On" else "Off") },
+                            icon = { Icon(WearIcons.Link, contentDescription = null) },
+                            colors = if (config.clipboardAutosync) ChipDefaults.primaryChipColors() else ChipDefaults.secondaryChipColors(),
+                        )
+                    }
+                    item { ListHeader { Text("Media & Source") } }
+                    item {
+                        Chip(
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = { viewModel.cycleCameraMode() },
+                            label = { Text("Video Source") },
+                            secondaryLabel = { Text(config.cameraMode.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                            icon = { Icon(WearIcons.VideoSettings, contentDescription = null) },
+                            colors = if (config.cameraMode != WearCameraMode.SCREEN) ChipDefaults.primaryChipColors() else ChipDefaults.secondaryChipColors(),
+                        )
+                    }
+                    item {
+                        Chip(
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = { viewModel.toggleAudioEnabled() },
+                            label = { Text("Audio (ADB)") },
+                            secondaryLabel = { Text(if (config.audioEnabled) "On" else "Off") },
+                            icon = { Icon(WearIcons.Tune, contentDescription = null) },
+                            colors = if (config.audioEnabled) ChipDefaults.primaryChipColors() else ChipDefaults.secondaryChipColors(),
+                        )
+                    }
+                    item { ListHeader { Text("Encoder Tuning") } }
+                    item {
+                        Chip(
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = { viewModel.toggleCbrMode() },
+                            label = { Text("CBR Low-Latency") },
+                            secondaryLabel = { Text(if (config.cbrMode) "On" else "Off") },
+                            icon = { Icon(WearIcons.Speed, contentDescription = null) },
+                            colors = if (config.cbrMode) ChipDefaults.primaryChipColors() else ChipDefaults.secondaryChipColors(),
+                        )
+                    }
+                    item {
+                        Chip(
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = { viewModel.cycleIFrameInterval() },
+                            label = { Text("I-Frame Interval") },
+                            secondaryLabel = { Text("${config.iFrameIntervalSec}s") },
+                            icon = { Icon(WearIcons.Tune, contentDescription = null) },
+                            colors = ChipDefaults.secondaryChipColors(),
+                        )
+                    }
+                    item {
+                        Chip(
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = { viewModel.toggleAdaptiveBitrate() },
+                            label = { Text("Adaptive Bitrate") },
+                            secondaryLabel = { Text(if (config.adaptiveBitrate) "On (auto step-down)" else "Off") },
+                            icon = { Icon(WearIcons.Speed, contentDescription = null) },
+                            colors = if (config.adaptiveBitrate) ChipDefaults.primaryChipColors() else ChipDefaults.secondaryChipColors(),
+                        )
+                    }
+                }
                 item {
                     CompactChip(
                         onClick = onResetDefaults,
@@ -316,7 +452,7 @@ internal fun WearStreamSettingsScreen(
                     title = "Sent Resolution",
                     steps = resSliderSteps,
                     currentValue = config.maxSize,
-                    formatValue = { "${it}p" },
+                    formatValue = WearStreamConfig::formatResolution,
                     onValueChange = onSetResolution,
                     onDismiss = { sliderTarget = null },
                 )

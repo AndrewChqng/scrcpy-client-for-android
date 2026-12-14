@@ -2,8 +2,13 @@ package com.scrcpy.remote.wear
 
 import com.scrcpy.remote.data.MirrorSettings
 import com.scrcpy.remote.data.PlaybackSyncMode
-import com.scrcpy.remote.scrcpy.ScrcpyDeepLinks
+import com.scrcpy.remote.scrcpy.CameraCapture
+import com.scrcpy.remote.scrcpy.CameraFacing
+import com.scrcpy.remote.scrcpy.CaptureOrientation
+import com.scrcpy.remote.scrcpy.ScrcpyOptions
 import com.scrcpy.remote.scrcpy.VideoCodec
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 
 enum class WearDisplayMode(
     val label: String,
@@ -17,6 +22,48 @@ enum class WearDisplayMode(
     fun next(): WearDisplayMode = entries[(ordinal + 1) % entries.size]
 }
 
+enum class WearOrientationLock(
+    val label: String,
+    val orientation: CaptureOrientation,
+) {
+    AUTO("Auto", CaptureOrientation.FOLLOW_DEVICE),
+    PORTRAIT("Portrait (0°)", CaptureOrientation.LOCK_0),
+    LANDSCAPE("Landscape (90°)", CaptureOrientation.LOCK_90),
+    ROTATE_180("180°", CaptureOrientation.LOCK_180),
+    ROTATE_270("270°", CaptureOrientation.LOCK_270),
+    ;
+
+    fun next(): WearOrientationLock = entries[(ordinal + 1) % entries.size]
+}
+
+enum class WearCropMode(val label: String) {
+    NONE("None"),
+    CENTER_SQUARE("Center 1:1"),
+    ;
+
+    fun next(): WearCropMode = entries[(ordinal + 1) % entries.size]
+
+    fun toCropSpec(phoneWidth: Int, phoneHeight: Int): String? {
+        if (this != CENTER_SQUARE || phoneWidth <= 0 || phoneHeight <= 0) return null
+        val side = minOf(phoneWidth, phoneHeight)
+        val x = (phoneWidth - side) / 2
+        val y = (phoneHeight - side) / 2
+        return "$side:$side:$x:$y"
+    }
+}
+
+enum class WearCameraMode(
+    val label: String,
+    val facing: CameraFacing?,
+) {
+    SCREEN("Phone Screen", null),
+    BACK("Back Camera", CameraFacing.BACK),
+    FRONT("Front Camera", CameraFacing.FRONT),
+    ;
+
+    fun next(): WearCameraMode = entries[(ordinal + 1) % entries.size]
+}
+
 data class WearStreamConfig(
     val maxSize: Int = DEFAULT_MAX_SIZE,
     val bitRateKbps: Int = DEFAULT_BITRATE_KBPS,
@@ -24,14 +71,34 @@ data class WearStreamConfig(
     val videoCodec: VideoCodec = DEFAULT_VIDEO_CODEC,
     val displayMode: WearDisplayMode = WearDisplayMode.NATIVE,
     val lowBandwidthMode: Boolean = false,
+    val turnScreenOff: Boolean = false,
+    val powerOffOnClose: Boolean = false,
+    val stayAwake: Boolean = false,
+    val showTouches: Boolean = false,
+    val audioEnabled: Boolean = false,
+    val viewOnly: Boolean = false,
+    val clipboardAutosync: Boolean = false,
+    val orientationLock: WearOrientationLock = WearOrientationLock.AUTO,
+    val cropMode: WearCropMode = WearCropMode.NONE,
+    val cameraMode: WearCameraMode = WearCameraMode.SCREEN,
+    val videoEncoder: String? = null,
+    val iFrameIntervalSec: Int = DEFAULT_IFRAME_INTERVAL_SEC,
+    val cbrMode: Boolean = false,
+    val adaptiveBitrate: Boolean = false,
 ) {
     val videoCodecOptions: String?
-        get() = if (lowBandwidthMode) BLUETOOTH_CODEC_OPTIONS else null
+        get() = if (cbrMode || lowBandwidthMode) {
+            "bitrate-mode=2,i-frame-interval=$iFrameIntervalSec,max-bframes=0,low-latency=1,priority=0"
+        } else if (iFrameIntervalSec != DEFAULT_IFRAME_INTERVAL_SEC) {
+            "i-frame-interval=$iFrameIntervalSec"
+        } else {
+            null
+        }
 
     val summary: String
         get() = buildString {
-            append("${maxSize}p · ${formatBitrateKbps(bitRateKbps)} · ${maxFps}fps · ${videoCodec.label}")
-            if (lowBandwidthMode) append(" · BT")
+            append("${formatResolution(maxSize)} · ${formatBitrateKbps(bitRateKbps)} · ${maxFps}fps · ${videoCodec.label}")
+            if (lowBandwidthMode || cbrMode) append(" · BT")
         }
 
     fun nextResolution(): WearStreamConfig = copy(maxSize = cycleNext(RESOLUTION_OPTIONS, maxSize))
@@ -39,35 +106,50 @@ data class WearStreamConfig(
     fun nextFps(): WearStreamConfig = copy(maxFps = cycleNext(FPS_OPTIONS, maxFps))
     fun nextCodec(): WearStreamConfig = copy(videoCodec = cycleNext(CODEC_OPTIONS, videoCodec))
     fun nextDisplayMode(): WearStreamConfig = copy(displayMode = displayMode.next())
-    fun toggleLowBandwidthMode(): WearStreamConfig = copy(lowBandwidthMode = !lowBandwidthMode)
+    fun nextOrientationLock(): WearStreamConfig = copy(orientationLock = orientationLock.next())
+    fun nextCropMode(): WearStreamConfig = copy(cropMode = cropMode.next())
+    fun nextCameraMode(): WearStreamConfig = copy(cameraMode = cameraMode.next())
+    fun nextIFrameInterval(): WearStreamConfig = copy(iFrameIntervalSec = cycleNext(IFRAME_OPTIONS, iFrameIntervalSec))
+    fun toggleLowBandwidthMode(): WearStreamConfig = copy(
+        lowBandwidthMode = !lowBandwidthMode,
+        cbrMode = !lowBandwidthMode,
+        adaptiveBitrate = !lowBandwidthMode,
+    )
 
     fun withBluetoothPreset(preferredCodec: VideoCodec): WearStreamConfig = copy(
-        maxSize = 640,
+        maxSize = 480,
         bitRateKbps = 600,
         maxFps = 20,
         videoCodec = preferredCodec,
         lowBandwidthMode = true,
+        cbrMode = true,
+        adaptiveBitrate = true,
+        iFrameIntervalSec = 10,
     )
 
     companion object {
         const val DEFAULT_MAX_SIZE = 720
         const val DEFAULT_BITRATE_KBPS = 2000
         const val DEFAULT_MAX_FPS = 30
+        const val DEFAULT_IFRAME_INTERVAL_SEC = 10
         val DEFAULT_VIDEO_CODEC = VideoCodec.H264
         const val BLUETOOTH_CODEC_OPTIONS = "bitrate-mode=2,i-frame-interval=10,max-bframes=0,low-latency=1,priority=0"
 
-        val RESOLUTION_OPTIONS = listOf(640, 720, 960, 1080, 1280, 1600)
-        val BITRATE_KBPS_OPTIONS = listOf(250, 500, 750, 1000, 2000, 4000, 8000, 12000, 16000)
-        val FPS_OPTIONS = listOf(15, 24, 30, 45, 60)
+        val RESOLUTION_OPTIONS = listOf(0, 240, 320, 480, 640, 720, 960, 1080, 1280, 1600)
+        val BITRATE_KBPS_OPTIONS = listOf(50, 100, 250, 500, 750, 1000, 2000, 4000, 8000, 12000, 16000, 24000, 30000)
+        val FPS_OPTIONS = listOf(5, 10, 15, 24, 30, 45, 60, 90, 120)
         val CODEC_OPTIONS = listOf(VideoCodec.H264, VideoCodec.H265, VideoCodec.VP9, VideoCodec.AV1)
+        val IFRAME_OPTIONS = listOf(1, 2, 5, 10, 20)
 
-        val RESOLUTION_SLIDER_STEPS = (640..1600 step 40).toList()
+        val RESOLUTION_SLIDER_STEPS = listOf(0) + (240..1600 step 40).toList()
         val BITRATE_SLIDER_STEPS = listOf(
-            100, 200, 300, 400, 500, 600, 700, 800, 900,
+            50, 100, 150, 200, 300, 400, 500, 600, 700, 800, 900,
             1000, 1250, 1500, 1750, 2000, 2500, 3000, 3500, 4000,
-            5000, 6000, 8000, 10000, 12000, 16000,
+            5000, 6000, 8000, 10000, 12000, 16000, 20000, 24000, 30000,
         )
-        val FPS_SLIDER_STEPS = listOf(15, 20, 24, 25, 30, 35, 40, 45, 50, 55, 60)
+        val FPS_SLIDER_STEPS = listOf(5, 10, 15, 20, 24, 25, 30, 35, 40, 45, 50, 55, 60, 90, 120)
+
+        fun formatResolution(maxSize: Int): String = if (maxSize == 0) "Native" else "${maxSize}p"
 
         fun formatBitrateKbps(kbps: Int): String = when {
             kbps < 1000 -> "$kbps kbps"
@@ -89,29 +171,41 @@ data class WearStreamConfig(
 }
 
 object WearMirrorDefaults {
-    const val DEFAULT_ADB_PORT = ScrcpyDeepLinks.DEFAULT_ADB_PORT
+    const val DEFAULT_ADB_PORT = 5555
 
     fun toMirrorSettings(config: WearStreamConfig = WearStreamConfig()): MirrorSettings = MirrorSettings(
         maxSize = config.maxSize,
         videoBitRateMbps = (config.bitRateKbps / 1000).coerceIn(1, 30),
         maxFps = config.maxFps,
         videoCodec = config.videoCodec,
-        audioEnabled = false,
+        audioEnabled = config.audioEnabled,
         syncMode = PlaybackSyncMode.LOW_LATENCY,
+        stayAwake = config.stayAwake,
         keepActive = true,
-        clipboardAutosync = false,
+        showTouches = config.showTouches,
+        turnScreenOff = config.turnScreenOff,
+        powerOffOnClose = config.powerOffOnClose,
+        clipboardAutosync = config.clipboardAutosync,
         captureEdgeGestures = true,
         autoReconnect = true,
+        captureOrientation = config.orientationLock.orientation,
+        videoEncoder = config.videoEncoder,
     )
 
-    fun toScrcpyOptions(config: WearStreamConfig = WearStreamConfig()): com.scrcpy.remote.scrcpy.ScrcpyOptions =
-        toMirrorSettings(config).toOptions().copy(
-            videoBitRate = config.bitRateKbps * 1_000,
-            videoCodecOptions = config.videoCodecOptions,
-        )
+    fun toScrcpyOptions(
+        config: WearStreamConfig = WearStreamConfig(),
+        phoneWidth: Int = 0,
+        phoneHeight: Int = 0,
+    ): ScrcpyOptions = toMirrorSettings(config).toOptions().copy(
+        control = !config.viewOnly,
+        videoBitRate = config.bitRateKbps * 1_000,
+        videoCodecOptions = config.videoCodecOptions,
+        crop = config.cropMode.toCropSpec(phoneWidth, phoneHeight),
+        camera = config.cameraMode.facing?.let { CameraCapture(facing = it) },
+    )
 }
 
-@kotlinx.serialization.Serializable
+@Serializable
 private data class WearStreamConfigDto(
     val maxSize: Int = WearStreamConfig.DEFAULT_MAX_SIZE,
     val bitRateKbps: Int = WearStreamConfig.DEFAULT_BITRATE_KBPS,
@@ -119,29 +213,80 @@ private data class WearStreamConfigDto(
     val videoCodec: String = WearStreamConfig.DEFAULT_VIDEO_CODEC.name,
     val displayMode: String = WearDisplayMode.NATIVE.name,
     val lowBandwidthMode: Boolean = false,
+    val turnScreenOff: Boolean = false,
+    val powerOffOnClose: Boolean = false,
+    val stayAwake: Boolean = false,
+    val showTouches: Boolean = false,
+    val audioEnabled: Boolean = false,
+    val viewOnly: Boolean = false,
+    val clipboardAutosync: Boolean = false,
+    val orientationLock: String = WearOrientationLock.AUTO.name,
+    val cropMode: String = WearCropMode.NONE.name,
+    val cameraMode: String = WearCameraMode.SCREEN.name,
+    val videoEncoder: String? = null,
+    val iFrameIntervalSec: Int = WearStreamConfig.DEFAULT_IFRAME_INTERVAL_SEC,
+    val cbrMode: Boolean = false,
+    val adaptiveBitrate: Boolean = false,
 )
 
-private val streamConfigJson = kotlinx.serialization.json.Json {
+private val streamConfigJson = Json {
     ignoreUnknownKeys = true
     encodeDefaults = true
 }
 
-/** Serializes this config as one JSON document for persistence. */
+/** Serializes this config as one JSON document for persistence and intent passing. */
 fun WearStreamConfig.toJson(): String = streamConfigJson.encodeToString(
     WearStreamConfigDto.serializer(),
-    WearStreamConfigDto(maxSize, bitRateKbps, maxFps, videoCodec.name, displayMode.name, lowBandwidthMode),
+    WearStreamConfigDto(
+        maxSize = maxSize,
+        bitRateKbps = bitRateKbps,
+        maxFps = maxFps,
+        videoCodec = videoCodec.name,
+        displayMode = displayMode.name,
+        lowBandwidthMode = lowBandwidthMode,
+        turnScreenOff = turnScreenOff,
+        powerOffOnClose = powerOffOnClose,
+        stayAwake = stayAwake,
+        showTouches = showTouches,
+        audioEnabled = audioEnabled,
+        viewOnly = viewOnly,
+        clipboardAutosync = clipboardAutosync,
+        orientationLock = orientationLock.name,
+        cropMode = cropMode.name,
+        cameraMode = cameraMode.name,
+        videoEncoder = videoEncoder,
+        iFrameIntervalSec = iFrameIntervalSec,
+        cbrMode = cbrMode,
+        adaptiveBitrate = adaptiveBitrate,
+    ),
 )
 
 /** Parses [json] produced by [toJson]; invalid values fall back to defaults. Returns null if unparsable. */
 fun parseWearStreamConfig(json: String): WearStreamConfig? = runCatching {
     val dto = streamConfigJson.decodeFromString(WearStreamConfigDto.serializer(), json)
     WearStreamConfig(
-        maxSize = dto.maxSize.takeIf { it in 640..1600 } ?: WearStreamConfig.DEFAULT_MAX_SIZE,
-        bitRateKbps = dto.bitRateKbps.takeIf { it in 100..16_000 } ?: WearStreamConfig.DEFAULT_BITRATE_KBPS,
-        maxFps = dto.maxFps.takeIf { it in 15..60 } ?: WearStreamConfig.DEFAULT_MAX_FPS,
+        maxSize = dto.maxSize.takeIf { it == 0 || it in 240..1600 } ?: WearStreamConfig.DEFAULT_MAX_SIZE,
+        bitRateKbps = dto.bitRateKbps.takeIf { it in 50..30_000 } ?: WearStreamConfig.DEFAULT_BITRATE_KBPS,
+        maxFps = dto.maxFps.takeIf { it in 5..120 } ?: WearStreamConfig.DEFAULT_MAX_FPS,
         videoCodec = WearStreamConfig.CODEC_OPTIONS.firstOrNull { it.name == dto.videoCodec }
             ?: WearStreamConfig.DEFAULT_VIDEO_CODEC,
         displayMode = WearDisplayMode.entries.firstOrNull { it.name == dto.displayMode } ?: WearDisplayMode.NATIVE,
         lowBandwidthMode = dto.lowBandwidthMode,
+        turnScreenOff = dto.turnScreenOff,
+        powerOffOnClose = dto.powerOffOnClose,
+        stayAwake = dto.stayAwake,
+        showTouches = dto.showTouches,
+        audioEnabled = dto.audioEnabled,
+        viewOnly = dto.viewOnly,
+        clipboardAutosync = dto.clipboardAutosync,
+        orientationLock = WearOrientationLock.entries.firstOrNull { it.name == dto.orientationLock }
+            ?: WearOrientationLock.AUTO,
+        cropMode = WearCropMode.entries.firstOrNull { it.name == dto.cropMode } ?: WearCropMode.NONE,
+        cameraMode = WearCameraMode.entries.firstOrNull { it.name == dto.cameraMode } ?: WearCameraMode.SCREEN,
+        videoEncoder = dto.videoEncoder?.takeIf { it.isNotBlank() },
+        iFrameIntervalSec = dto.iFrameIntervalSec.takeIf { it in 1..60 }
+            ?: WearStreamConfig.DEFAULT_IFRAME_INTERVAL_SEC,
+        cbrMode = dto.cbrMode,
+        adaptiveBitrate = dto.adaptiveBitrate,
     )
 }.getOrNull()

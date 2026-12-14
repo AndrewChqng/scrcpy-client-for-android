@@ -237,6 +237,7 @@ class WearMainActivity : ComponentActivity() {
                         onToggleLowBandwidthMode = { viewModel.toggleLowBandwidthMode() },
                         onResetDefaults = { viewModel.resetStreamConfig() },
                         onBack = { screen = WearScreen.Home },
+                        viewModel = viewModel,
                     )
 
                     is WearScreen.DeviceCheck -> WearDeviceCheckScreen(
@@ -256,6 +257,7 @@ class WearMainActivity : ComponentActivity() {
                         onApplyBluetoothPreset = { viewModel.applyBluetoothPreset(it) },
                         onToggleLowBandwidthMode = { viewModel.toggleLowBandwidthMode() },
                         onResetDefaults = { viewModel.resetStreamConfig() },
+                        viewModel = viewModel,
                         onConfirmConnect = { result ->
                             viewModel.clearProbe()
                             screen = WearScreen.Home

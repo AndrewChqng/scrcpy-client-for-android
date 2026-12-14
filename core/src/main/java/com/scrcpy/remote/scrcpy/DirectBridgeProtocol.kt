@@ -20,6 +20,15 @@ sealed interface DirectBridgeCommand {
         val keepActive: Boolean,
         val wmSize: String? = null,
         val videoCodecOptions: String? = null,
+        val stayAwake: Boolean = false,
+        val showTouches: Boolean = false,
+        val powerOffOnClose: Boolean = false,
+        val clipboardAutosync: Boolean = false,
+        val control: Boolean = true,
+        val videoEncoder: String? = null,
+        val captureOrientation: String? = null,
+        val crop: String? = null,
+        val cameraFacing: String? = null,
     ) : DirectBridgeCommand
 
     data class Control(val token: String) : DirectBridgeCommand
@@ -29,14 +38,25 @@ fun DirectBridgeCommand.Video.toScrcpyOptions(scid: Int): ScrcpyOptions = Scrcpy
     scid = scid,
     video = true,
     audio = false,
-    control = true,
+    control = control,
     maxSize = maxSize,
     videoBitRate = bitRate,
     maxFps = maxFps,
     videoCodec = videoCodec,
+    stayAwake = stayAwake,
     keepActive = keepActive,
-    clipboardAutosync = false,
+    showTouches = showTouches,
+    powerOffOnClose = powerOffOnClose,
+    clipboardAutosync = clipboardAutosync,
+    crop = crop,
+    captureOrientation = captureOrientation?.let { v ->
+        CaptureOrientation.entries.firstOrNull { it.serverValue == v }
+    } ?: CaptureOrientation.FOLLOW_DEVICE,
+    videoEncoder = videoEncoder,
     videoCodecOptions = videoCodecOptions,
+    camera = cameraFacing?.let { facing ->
+        CameraFacing.entries.firstOrNull { it.serverValue == facing }?.let { CameraCapture(facing = it) }
+    },
     cleanup = false,
 )
 
@@ -137,6 +157,23 @@ object DirectBridgeProtocol {
         options.videoCodecOptions?.takeIf { CODEC_OPTIONS_REGEX.matches(it) }?.let {
             append(" video_codec_options=").append(it)
         }
+        if (options.stayAwake) append(" stay_awake=true")
+        if (options.showTouches) append(" show_touches=true")
+        if (options.powerOffOnClose) append(" power_off_on_close=true")
+        if (options.clipboardAutosync) append(" clipboard_autosync=true")
+        if (!options.control) append(" control=false")
+        options.videoEncoder?.takeIf { EncoderName.isUsable(it) }?.let {
+            append(" video_encoder=").append(it)
+        }
+        if (options.captureOrientation != CaptureOrientation.FOLLOW_DEVICE) {
+            append(" capture_orientation=").append(options.captureOrientation.serverValue)
+        }
+        options.crop?.takeIf { CROP_REGEX.matches(it) }?.let {
+            append(" crop=").append(it)
+        }
+        options.camera?.facing?.let {
+            append(" camera_facing=").append(it.serverValue)
+        }
     }
 
     fun formatControlLine(token: String): String = "CONTROL $token"
@@ -195,6 +232,15 @@ object DirectBridgeProtocol {
         var keepActive = true
         var wmSize: String? = null
         var videoCodecOptions: String? = null
+        var stayAwake = false
+        var showTouches = false
+        var powerOffOnClose = false
+        var clipboardAutosync = false
+        var control = true
+        var videoEncoder: String? = null
+        var captureOrientation: String? = null
+        var crop: String? = null
+        var cameraFacing: String? = null
 
         for (arg in args) {
             val eq = arg.indexOf('=')
@@ -203,7 +249,7 @@ object DirectBridgeProtocol {
             val value = arg.substring(eq + 1)
             when (key) {
                 "max_size" -> maxSize = value.toIntOrNull()?.coerceIn(0, 4096) ?: return null
-                "video_bit_rate" -> bitRate = value.toIntOrNull()?.coerceIn(100_000, 50_000_000) ?: return null
+                "video_bit_rate" -> bitRate = value.toIntOrNull()?.coerceIn(50_000, 50_000_000) ?: return null
                 "max_fps" -> maxFps = value.toIntOrNull()?.coerceIn(1, 120) ?: return null
                 "video_codec" -> codec = VideoCodec.entries.firstOrNull { it.serverValue == value } ?: return null
                 "keep_active" -> keepActive = value.toBooleanStrictOrNull() ?: return null
@@ -215,12 +261,40 @@ object DirectBridgeProtocol {
                     if (!CODEC_OPTIONS_REGEX.matches(value)) return null
                     videoCodecOptions = value
                 }
+                "stay_awake" -> stayAwake = value.toBooleanStrictOrNull() ?: return null
+                "show_touches" -> showTouches = value.toBooleanStrictOrNull() ?: return null
+                "power_off_on_close" -> powerOffOnClose = value.toBooleanStrictOrNull() ?: return null
+                "clipboard_autosync" -> clipboardAutosync = value.toBooleanStrictOrNull() ?: return null
+                "control" -> control = value.toBooleanStrictOrNull() ?: return null
+                "video_encoder" -> if (EncoderName.isUsable(value)) videoEncoder = value else return null
+                "capture_orientation" -> captureOrientation = value
+                "crop" -> if (CROP_REGEX.matches(value)) crop = value else return null
+                "camera_facing" -> cameraFacing = value
             }
         }
-        return DirectBridgeCommand.Video(token, maxSize, bitRate, maxFps, codec, keepActive, wmSize, videoCodecOptions)
+        return DirectBridgeCommand.Video(
+            token = token,
+            maxSize = maxSize,
+            bitRate = bitRate,
+            maxFps = maxFps,
+            videoCodec = codec,
+            keepActive = keepActive,
+            wmSize = wmSize,
+            videoCodecOptions = videoCodecOptions,
+            stayAwake = stayAwake,
+            showTouches = showTouches,
+            powerOffOnClose = powerOffOnClose,
+            clipboardAutosync = clipboardAutosync,
+            control = control,
+            videoEncoder = videoEncoder,
+            captureOrientation = captureOrientation,
+            crop = crop,
+            cameraFacing = cameraFacing,
+        )
     }
 
     private val TOKEN_REGEX = Regex("^[A-Za-z0-9_-]{4,64}$")
     private val WM_SIZE_REGEX = Regex("^(?:1:1|3:4|\\d{3,4}x\\d{3,4})$")
     private val CODEC_OPTIONS_REGEX = Regex("^[A-Za-z0-9_=.,:-]{1,256}$")
+    private val CROP_REGEX = Regex("^\\d{1,5}:\\d{1,5}:\\d{1,5}:\\d{1,5}$")
 }

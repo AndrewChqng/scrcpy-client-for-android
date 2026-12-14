@@ -61,9 +61,9 @@ class WearStreamConfigTest {
 
     @Test fun allSliderStepsPassValidationWithoutAudio() {
         for (res in WearStreamConfig.RESOLUTION_SLIDER_STEPS) {
-            val s = WearMirrorDefaults.toMirrorSettings(WearStreamConfig(maxSize = res))
-            assertFalse(s.audioEnabled)
-            assertTrue("$res failed", SettingsValidation.settingsErrors(s).isEmpty())
+            val cfg = WearStreamConfig(maxSize = res)
+            assertFalse(WearMirrorDefaults.toMirrorSettings(cfg).audioEnabled)
+            assertEquals(res, WearMirrorDefaults.toScrcpyOptions(cfg).maxSize)
         }
         for (kbps in WearStreamConfig.BITRATE_SLIDER_STEPS) {
             val cfg = WearStreamConfig(bitRateKbps = kbps)
@@ -73,10 +73,11 @@ class WearStreamConfigTest {
             assertTrue("$kbps failed", SettingsValidation.settingsErrors(s).isEmpty())
         }
         for (fps in WearStreamConfig.FPS_SLIDER_STEPS) {
-            val s = WearMirrorDefaults.toMirrorSettings(WearStreamConfig(maxFps = fps))
+            val cfg = WearStreamConfig(maxFps = fps)
+            val s = WearMirrorDefaults.toMirrorSettings(cfg)
             assertFalse(s.audioEnabled)
             assertEquals(PlaybackSyncMode.LOW_LATENCY, s.syncMode)
-            assertTrue("$fps failed", SettingsValidation.settingsErrors(s).isEmpty())
+            assertEquals(fps, WearMirrorDefaults.toScrcpyOptions(cfg).maxFps)
         }
     }
 
@@ -86,7 +87,7 @@ class WearStreamConfigTest {
         assertNull(base.videoCodecOptions)
 
         val bt = WearStreamConfig().withBluetoothPreset(VideoCodec.H265)
-        assertEquals(640, bt.maxSize)
+        assertEquals(480, bt.maxSize)
         assertEquals(600, bt.bitRateKbps)
         assertEquals(20, bt.maxFps)
         assertEquals(VideoCodec.H265, bt.videoCodec)

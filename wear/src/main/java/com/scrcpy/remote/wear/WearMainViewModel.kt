@@ -66,19 +66,19 @@ class WearMainViewModel(application: Application) : AndroidViewModel(application
     fun cycleResolution() = updateStreamConfig { it.nextResolution() }
 
     fun setResolution(maxSize: Int) = updateStreamConfig {
-        it.copy(maxSize = maxSize.coerceIn(640, 1600))
+        it.copy(maxSize = if (maxSize == 0) 0 else maxSize.coerceIn(240, 1600))
     }
 
     fun cycleBitrate() = updateStreamConfig { it.nextBitrate() }
 
     fun setBitrateKbps(kbps: Int) = updateStreamConfig {
-        it.copy(bitRateKbps = kbps.coerceIn(100, 16_000))
+        it.copy(bitRateKbps = kbps.coerceIn(50, 30_000))
     }
 
     fun cycleFps() = updateStreamConfig { it.nextFps() }
 
     fun setFps(fps: Int) = updateStreamConfig {
-        it.copy(maxFps = fps.coerceIn(15, 60))
+        it.copy(maxFps = fps.coerceIn(5, 120))
     }
 
     fun cycleCodec() = updateStreamConfig { it.nextCodec() }
@@ -88,6 +88,32 @@ class WearMainViewModel(application: Application) : AndroidViewModel(application
     fun cycleDisplayMode() = updateStreamConfig { it.nextDisplayMode() }
 
     fun toggleLowBandwidthMode() = updateStreamConfig { it.toggleLowBandwidthMode() }
+
+    fun toggleTurnScreenOff() = updateStreamConfig { it.copy(turnScreenOff = !it.turnScreenOff) }
+
+    fun togglePowerOffOnClose() = updateStreamConfig { it.copy(powerOffOnClose = !it.powerOffOnClose) }
+
+    fun toggleStayAwake() = updateStreamConfig { it.copy(stayAwake = !it.stayAwake) }
+
+    fun toggleShowTouches() = updateStreamConfig { it.copy(showTouches = !it.showTouches) }
+
+    fun toggleAudioEnabled() = updateStreamConfig { it.copy(audioEnabled = !it.audioEnabled) }
+
+    fun toggleViewOnly() = updateStreamConfig { it.copy(viewOnly = !it.viewOnly) }
+
+    fun toggleClipboardAutosync() = updateStreamConfig { it.copy(clipboardAutosync = !it.clipboardAutosync) }
+
+    fun cycleOrientationLock() = updateStreamConfig { it.nextOrientationLock() }
+
+    fun cycleCropMode() = updateStreamConfig { it.nextCropMode() }
+
+    fun cycleCameraMode() = updateStreamConfig { it.nextCameraMode() }
+
+    fun cycleIFrameInterval() = updateStreamConfig { it.nextIFrameInterval() }
+
+    fun toggleCbrMode() = updateStreamConfig { it.copy(cbrMode = !it.cbrMode, lowBandwidthMode = !it.cbrMode) }
+
+    fun toggleAdaptiveBitrate() = updateStreamConfig { it.copy(adaptiveBitrate = !it.adaptiveBitrate) }
 
     fun applyBluetoothPreset(probeResult: DeviceProbeResult? = null) {
         val useH265 = if (probeResult != null) {
