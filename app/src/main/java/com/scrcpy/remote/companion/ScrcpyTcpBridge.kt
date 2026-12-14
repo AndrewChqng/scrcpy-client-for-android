@@ -43,7 +43,6 @@ class ScrcpyTcpBridge(
         val process: Process,
         val videoLocal: LocalSocket,
         val controlLocal: LocalSocket?,
-        val resizedPhysical: Boolean = false,
         val createdAtMs: Long = System.currentTimeMillis(),
     )
 
@@ -170,6 +169,15 @@ class ScrcpyTcpBridge(
         var videoLocal: LocalSocket? = null
         var controlLocal: LocalSocket? = null
         var resizedPhysical = false
+        val resizeReleased = AtomicBoolean(false)
+        val cleanupResize = {
+            if (resizedPhysical && resizeReleased.compareAndSet(false, true) &&
+                activeResizedCount.decrementAndGet() <= 0
+            ) {
+                activeResizedCount.set(0)
+                resetWmSize()
+            }
+        }
 
         try {
             val wmSize = cmd.wmSize?.let(::resolveWmSize)
@@ -195,17 +203,13 @@ class ScrcpyTcpBridge(
             val cLocal = if (options.control) connectLocalAbstract(socketName, proc) else null
             controlLocal = cLocal
 
-            pending[cmd.token] = PendingSession(proc, vLocal, cLocal, resizedPhysical = resizedPhysical)
+            if (cLocal != null) {
+                pending[cmd.token] = PendingSession(proc, vLocal, cLocal)
+            }
             videoTcp.soTimeout = 0
             videoTcp.getOutputStream().write("OK\n".toByteArray(Charsets.UTF_8))
             videoTcp.getOutputStream().flush()
 
-            val cleanupResize = {
-                if (resizedPhysical && activeResizedCount.decrementAndGet() <= 0) {
-                    activeResizedCount.set(0)
-                    resetWmSize()
-                }
-            }
             val session = BridgeSession(proc, listOfNotNull(videoTcp, vLocal, cLocal), cleanupResize)
             activeSessions += session
             activeClients.incrementAndGet()
@@ -220,10 +224,7 @@ class ScrcpyTcpBridge(
             }
         } catch (t: Throwable) {
             pending.remove(cmd.token)
-            if (resizedPhysical && activeResizedCount.decrementAndGet() <= 0) {
-                activeResizedCount.set(0)
-                resetWmSize()
-            }
+            cleanupResize()
             runCatching { writeErr(videoTcp.getOutputStream(), t.message ?: "Failed to start scrcpy-server") }
             runCatching { videoLocal?.close() }
             runCatching { controlLocal?.close() }
@@ -372,17 +373,7 @@ class ScrcpyTcpBridge(
         true
     }
 
-    private fun readLine(input: InputStream): String {
-        val bytes = ByteArrayOutputStream()
-        while (true) {
-            val b = input.read()
-            if (b == -1) throw IOException("Unexpected EOF")
-            if (b == '\n'.code) break
-            if (b != '\r'.code) bytes.write(b)
-            if (bytes.size() > 1024) throw IOException("Line too long")
-        }
-        return bytes.toString(Charsets.UTF_8.name())
-    }
+    private fun readLine(input: InputStream): String = DirectBridgeProtocol.readUtf8Line(input)
 
     private fun writeErr(output: OutputStream, msg: String) {
         val clean = msg.replace('\n', ' ').replace('\r', ' ').take(200)

@@ -60,6 +60,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
+import androidx.wear.compose.foundation.rotary.RotaryScrollableDefaults
+import androidx.wear.compose.foundation.rotary.rotaryScrollable
 import androidx.wear.compose.foundation.lazy.items
 import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
 import androidx.wear.compose.material.Button
@@ -90,13 +92,21 @@ internal fun WearAddDeviceScreen(
     var port by remember { mutableStateOf(WearMirrorDefaults.DEFAULT_ADB_PORT.toString()) }
     var name by remember { mutableStateOf("") }
     val listState = rememberScalingLazyListState()
+    val focusRequester = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focusRequester.requestFocus() }
 
     Scaffold(
         timeText = { TimeText() },
         positionIndicator = { PositionIndicator(scalingLazyListState = listState) },
     ) {
         ScalingLazyColumn(
-            modifier = Modifier.fillMaxSize().background(Color.Black),
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black)
+                .rotaryScrollable(
+                    behavior = RotaryScrollableDefaults.behavior(scrollableState = listState),
+                    focusRequester = focusRequester,
+                ),
             state = listState,
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -108,7 +118,7 @@ internal fun WearAddDeviceScreen(
                 val parsedPort = port.toIntOrNull()?.takeIf { it in 1..65535 }
                 val valid = host.trim().isNotEmpty() && parsedPort != null
                 CompactChip(
-                    onClick = { if (valid) onConnect(name, host.trim(), parsedPort!!) },
+                    onClick = { if (valid && parsedPort != null) onConnect(name, host.trim(), parsedPort) },
                     enabled = valid,
                     label = { Text(stringResource(R.string.connect_action)) },
                     colors = ChipDefaults.primaryChipColors(),
@@ -137,13 +147,21 @@ internal fun WearPairDeviceScreen(
     var port by remember(initialPort) { mutableStateOf(initialPort) }
     var code by remember { mutableStateOf("") }
     val listState = rememberScalingLazyListState()
+    val focusRequester = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focusRequester.requestFocus() }
 
     Scaffold(
         timeText = { TimeText() },
         positionIndicator = { PositionIndicator(scalingLazyListState = listState) },
     ) {
         ScalingLazyColumn(
-            modifier = Modifier.fillMaxSize().background(Color.Black),
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black)
+                .rotaryScrollable(
+                    behavior = RotaryScrollableDefaults.behavior(scrollableState = listState),
+                    focusRequester = focusRequester,
+                ),
             state = listState,
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -180,7 +198,7 @@ internal fun WearPairDeviceScreen(
                 val busy = pairingState is AdbPairingState.Pairing
                 val valid = !busy && host.trim().isNotEmpty() && parsedPort != null && code.length == 6
                 CompactChip(
-                    onClick = { if (valid) onPair(host.trim(), parsedPort!!, code) },
+                    onClick = { if (valid && parsedPort != null) onPair(host.trim(), parsedPort, code) },
                     enabled = valid,
                     label = { Text(stringResource(R.string.pair_action)) },
                     colors = ChipDefaults.primaryChipColors(),

@@ -4,11 +4,12 @@ plugins {
 
 android {
     namespace = "io.github.muntashirakon.adb"
-    compileSdk = 36
-    defaultConfig { minSdk = 26 }
+    compileSdk = rootProject.extra["androidCompileSdk"] as Int
+    defaultConfig { minSdk = rootProject.extra["androidPhoneMinSdk"] as Int }
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_1_8
-        targetCompatibility = JavaVersion.VERSION_1_8
+        val javaVersion = rootProject.extra["javaVersion"] as JavaVersion
+        sourceCompatibility = javaVersion
+        targetCompatibility = javaVersion
     }
 }
 

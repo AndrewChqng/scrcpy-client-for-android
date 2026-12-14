@@ -151,9 +151,9 @@ class WearMirrorActivity : ComponentActivity() {
                     }
                 }
 
-                LaunchedEffect(state) {
+                LaunchedEffect(state, showControls) {
                     when (state) {
-                        is MirrorUiState.Connected -> focusRequester.requestFocus()
+                        is MirrorUiState.Connected -> if (!showControls) focusRequester.requestFocus()
                         MirrorUiState.Disconnected -> finish()
                         else -> Unit
                     }
@@ -163,8 +163,6 @@ class WearMirrorActivity : ComponentActivity() {
                     modifier = Modifier
                         .fillMaxSize()
                         .background(Color.Black)
-                        .focusRequester(focusRequester)
-                        .focusable()
                         .onRotaryScrollEvent { event ->
                             val connected = state as? MirrorUiState.Connected ?: return@onRotaryScrollEvent false
                             if (zoomLevel > 1f) {
@@ -181,7 +179,9 @@ class WearMirrorActivity : ComponentActivity() {
                                 )
                             }
                             true
-                        },
+                        }
+                        .focusRequester(focusRequester)
+                        .focusable(),
                 ) {
                     AndroidView(
                         modifier = Modifier.fillMaxSize(),
@@ -375,6 +375,8 @@ class WearMirrorActivity : ComponentActivity() {
             streamConfig = next,
             directCompanion = directCompanion,
             wearNodeId = wearNodeId,
+            phoneWidth = intent.getIntExtra(EXTRA_PHONE_WIDTH, 0),
+            phoneHeight = intent.getIntExtra(EXTRA_PHONE_HEIGHT, 0),
         )
         finish()
     }
@@ -412,11 +414,6 @@ class WearMirrorActivity : ComponentActivity() {
         private const val EXTRA_PORT = "port"
         private const val EXTRA_DEVICE_ID = "device_id"
         private const val EXTRA_DEVICE_NAME = "device_name"
-        private const val EXTRA_MAX_SIZE = "max_size"
-        private const val EXTRA_BITRATE_KBPS = "bitrate_kbps"
-        private const val EXTRA_MAX_FPS = "max_fps"
-        private const val EXTRA_VIDEO_CODEC = "video_codec"
-        private const val EXTRA_DISPLAY_MODE = "display_mode"
         private const val EXTRA_DIRECT_COMPANION = "direct_companion"
         private const val EXTRA_WEAR_NODE_ID = "wear_node_id"
         private const val EXTRA_STREAM_CONFIG_JSON = "stream_config_json"
@@ -467,16 +464,7 @@ private fun WearControlOverlay(
 ) {
     val frames by viewModel.videoFrames.collectAsState()
     val latency by viewModel.videoLatency.collectAsState()
-    val bitrateText = if (frames.receivedKbps >= 1000) {
-        String.format("%.1f Mbps", frames.receivedKbps / 1000f)
-    } else {
-        "${frames.receivedKbps} kbps"
-    }
-    val latencyText = if (latency.hasSamples) {
-        "${latency.medianMillis}ms (p95 ${latency.p95Millis}ms)"
-    } else {
-        "-- ms"
-    }
+    val statsSummary = com.scrcpy.remote.session.formatLiveStatsSummary(frames, latency)
     val dropText = if (frames.skippedFrames > 0) " · ${frames.skippedFrames} drop" else ""
 
     Column(
@@ -495,7 +483,7 @@ private fun WearControlOverlay(
             overflow = TextOverflow.Ellipsis,
         )
         Text(
-            text = "$bitrateText · $latencyText$dropText",
+            text = "$statsSummary$dropText",
             style = MaterialTheme.typography.caption3,
             color = Color(0xFF9AA0A6),
             maxLines = 1,

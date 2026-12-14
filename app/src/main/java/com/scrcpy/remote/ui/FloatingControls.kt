@@ -199,6 +199,7 @@ data class MirrorActions(
     val onAudioSource: (com.scrcpy.remote.scrcpy.AudioSource) -> Unit = {},
     /** Live stats line: shown, the toggle, and the line itself when there are numbers. */
     val statsChipShown: Boolean = false,
+    val liveStatsSummary: String? = null,
     val onToggleStatsChip: () -> Unit = {},
     val onBackspace: () -> Unit,
     val onEnter: () -> Unit,
@@ -865,6 +866,26 @@ private fun ControlPanel(
                     if (actions.cameraSession) {
                         CameraControls(actions, muted, onInteraction)
                     } else {
+                        actions.liveStatsSummary?.let { statsText ->
+                            Surface(
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                shape = MaterialTheme.shapes.medium,
+                                modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                            ) {
+                                Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                                    Text(
+                                        text = "Live Stats",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.primary,
+                                    )
+                                    Text(
+                                        text = statsText,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                }
+                            }
+                        }
                         DeviceControls(actions, muted, onInteraction)
                         InputControls(actions, keyboardVisible, onToggleKeyboard, onCollapse, onInteraction)
                         if (keyboardVisible && !actions.inputLocked) {

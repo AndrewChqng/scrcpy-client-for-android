@@ -61,6 +61,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
+import androidx.wear.compose.foundation.rotary.RotaryScrollableDefaults
+import androidx.wear.compose.foundation.rotary.rotaryScrollable
 import androidx.wear.compose.foundation.lazy.items
 import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
 import androidx.wear.compose.material.Button
@@ -117,13 +119,24 @@ internal fun WearStreamSettingsScreen(
         else WearStreamConfig.RESOLUTION_SLIDER_STEPS.filter { it <= maxPhoneDim }.ifEmpty { listOf(640) }
     }
 
+    val focusRequester = remember { FocusRequester() }
+    LaunchedEffect(sliderTarget) {
+        if (sliderTarget == null) focusRequester.requestFocus()
+    }
+
     Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
         Scaffold(
             timeText = { TimeText() },
             positionIndicator = { PositionIndicator(scalingLazyListState = listState) },
         ) {
             ScalingLazyColumn(
-                modifier = Modifier.fillMaxSize().background(Color.Black),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black)
+                    .rotaryScrollable(
+                        behavior = RotaryScrollableDefaults.behavior(scrollableState = listState),
+                        focusRequester = focusRequester,
+                    ),
                 state = listState,
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
@@ -345,6 +358,16 @@ internal fun WearStreamSettingsScreen(
                             secondaryLabel = { Text(if (config.stayAwake) "On" else "Off") },
                             icon = { Icon(WearIcons.PhoneAndroid, contentDescription = null) },
                             colors = if (config.stayAwake) ChipDefaults.primaryChipColors() else ChipDefaults.secondaryChipColors(),
+                        )
+                    }
+                    item {
+                        Chip(
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = { viewModel.toggleKeepActive() },
+                            label = { Text("Keep Active") },
+                            secondaryLabel = { Text(if (config.keepActive) "On" else "Off") },
+                            icon = { Icon(WearIcons.PhoneAndroid, contentDescription = null) },
+                            colors = if (config.keepActive) ChipDefaults.primaryChipColors() else ChipDefaults.secondaryChipColors(),
                         )
                     }
                     item {

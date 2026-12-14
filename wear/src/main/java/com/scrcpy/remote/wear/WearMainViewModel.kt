@@ -95,6 +95,7 @@ class WearMainViewModel(application: Application) : AndroidViewModel(application
     fun togglePowerOffOnClose() = updateStreamConfig { it.copy(powerOffOnClose = !it.powerOffOnClose) }
 
     fun toggleStayAwake() = updateStreamConfig { it.copy(stayAwake = !it.stayAwake) }
+    fun toggleKeepActive() = updateStreamConfig { it.copy(keepActive = !it.keepActive) }
 
     fun toggleShowTouches() = updateStreamConfig { it.copy(showTouches = !it.showTouches) }
 

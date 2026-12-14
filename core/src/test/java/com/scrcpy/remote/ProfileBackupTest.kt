@@ -129,7 +129,8 @@ class ProfileBackupTest {
                 "virtualDisplay", "displayId", "startApp",
                 "touchOffsetXDp", "touchOffsetYDp", "captureEdgeGestures",
                 "syncMode", "audioBufferMs", "syncOffsetMs", "autoReconnect",
-                "audioBitRateKbps", "clipboardAutosync", "camera", "serverVersion"),
+                "audioBitRateKbps", "clipboardAutosync", "camera", "serverVersion",
+                "videoBitRateKbps", "viewOnly", "cbrMode", "iFrameIntervalSec"),
             root["settings"]!!.jsonObject.keys,
         )
         assertEquals(
@@ -175,7 +176,9 @@ class ProfileBackupTest {
         val version9Fields = setOf("displayId")
         val version10Fields = setOf("audioBitRateKbps", "clipboardAutosync")
         val version11Fields = setOf("camera")
-        val version13Fields = setOf("serverVersion")
+        val version13Fields = setOf(
+            "serverVersion", "videoBitRateKbps", "viewOnly", "cbrMode", "iFrameIntervalSec",
+        )
         val defaults = MirrorSettings()
         for ((version, removed) in mapOf(
             1 to version2Fields + version3Fields + version4Fields + version5Fields + version6Fields + version7Fields + version8Fields + version9Fields + version10Fields + version11Fields + version13Fields,
@@ -458,8 +461,8 @@ class ProfileBackupTest {
             assertInvalid(backup(devices = rawDevices))
         }
         for (invalid in listOf(
-            settings.copy(maxSize = 0), settings.copy(videoBitRateMbps = 31),
-            settings.copy(maxFps = 14), settings.copy(touchOffsetXDp = 121),
+            settings.copy(maxSize = -1), settings.copy(videoBitRateMbps = 31),
+            settings.copy(maxFps = 4), settings.copy(touchOffsetXDp = 121),
             settings.copy(touchOffsetYDp = -121),
             settings.copy(audioBufferMs = -1), settings.copy(audioBufferMs = 1),
             settings.copy(audioBufferMs = 19), settings.copy(audioBufferMs = 251),

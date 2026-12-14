@@ -321,8 +321,8 @@ class LinkEndpointParserTest {
     @Test fun aNumberOutsideWhatTheSettingsAllowIsRefused() {
         // The same bounds the settings screen enforces, so a link cannot ask for something the
         // app would not let anyone type.
-        for (bad in listOf("maxSize=639", "maxSize=2561", "maxSize=big", "maxSize=",
-            "bitrate=0", "bitrate=31", "fps=14", "fps=121", "displayId=-1", "displayId=4097")) {
+        for (bad in listOf("maxSize=239", "maxSize=2561", "maxSize=big", "maxSize=",
+            "bitrate=0", "bitrate=31", "fps=4", "fps=121", "displayId=-1", "displayId=4097")) {
             assertEquals(bad, null, parseLinkEndpoint("scrcpy://connect?host=10.0.0.2&$bad"))
         }
         for (good in listOf("maxSize=640", "maxSize=2560", "bitrate=1", "bitrate=30",

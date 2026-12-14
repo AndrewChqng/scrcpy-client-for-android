@@ -41,6 +41,10 @@ data class DeviceMirroringSettings(
     val clipboardAutosync: Boolean = true,
     val camera: com.scrcpy.remote.scrcpy.CameraCapture? = null,
     val serverVersion: com.scrcpy.remote.scrcpy.ScrcpyServerVersion = com.scrcpy.remote.scrcpy.ScrcpyServerVersion.DEFAULT,
+    val videoBitRateKbps: Int? = null,
+    val viewOnly: Boolean = false,
+    val cbrMode: Boolean = false,
+    val iFrameIntervalSec: Int = 10,
 ) {
     fun applyTo(defaults: MirrorSettings): MirrorSettings = defaults.copy(
         maxSize = maxSize, videoBitRateMbps = videoBitRateMbps, maxFps = maxFps,
@@ -61,6 +65,10 @@ data class DeviceMirroringSettings(
         clipboardAutosync = clipboardAutosync,
         camera = camera,
         serverVersion = serverVersion,
+        videoBitRateKbps = videoBitRateKbps,
+        viewOnly = viewOnly,
+        cbrMode = cbrMode,
+        iFrameIntervalSec = iFrameIntervalSec,
     )
 
     /**
@@ -118,6 +126,10 @@ data class DeviceMirroringSettings(
         clipboardAutosync = if (baseline.clipboardAutosync != edited.clipboardAutosync) edited.clipboardAutosync else clipboardAutosync,
         camera = if (baseline.camera != edited.camera) edited.camera else camera,
         serverVersion = if (baseline.serverVersion != edited.serverVersion) edited.serverVersion else serverVersion,
+        videoBitRateKbps = if (baseline.videoBitRateKbps != edited.videoBitRateKbps) edited.videoBitRateKbps else videoBitRateKbps,
+        viewOnly = if (baseline.viewOnly != edited.viewOnly) edited.viewOnly else viewOnly,
+        cbrMode = if (baseline.cbrMode != edited.cbrMode) edited.cbrMode else cbrMode,
+        iFrameIntervalSec = if (baseline.iFrameIntervalSec != edited.iFrameIntervalSec) edited.iFrameIntervalSec else iFrameIntervalSec,
     )
 
     companion object {
@@ -156,6 +168,10 @@ data class DeviceMirroringSettings(
             clipboardAutosync = settings.clipboardAutosync,
             camera = settings.camera,
             serverVersion = settings.serverVersion,
+            videoBitRateKbps = settings.videoBitRateKbps,
+            viewOnly = settings.viewOnly,
+            cbrMode = settings.cbrMode,
+            iFrameIntervalSec = settings.iFrameIntervalSec,
         )
     }
 }

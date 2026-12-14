@@ -404,7 +404,6 @@ object SettingsCodec {
             }
             return normalized
         }
-        /** Absent means "do not open anything"; a present string is a package name. */
         /** Absent means "let the device choose"; a present string names one of its encoders. */
         fun videoEncoder(): String? {
             if ("videoEncoder" !in source) return defaults.videoEncoder
@@ -448,6 +447,15 @@ object SettingsCodec {
             invalid("syncMode", "Unknown playback sync mode")
             return defaults.syncMode
         }
+        fun nullableInt(field: String, fallback: Int?, range: IntRange): Int? {
+            if (field !in source) return fallback
+            val element = source[field]
+            if (element is JsonNull) return null
+            val number = (element as? JsonPrimitive)?.takeUnless { it.isString }?.intOrNull
+            if (number != null && number in range) return number
+            invalid(field, "Expected null or an integer between ${range.first} and ${range.last}")
+            return fallback
+        }
         val version = if (VERSION_FIELD !in source) 0 else {
             val number = (source[VERSION_FIELD] as? JsonPrimitive)?.takeUnless { it.isString }?.intOrNull
             if (number == null || number !in 1..CURRENT_VERSION) {
@@ -456,7 +464,7 @@ object SettingsCodec {
             number ?: -1
         }
         val settings = MirrorSettings(
-            maxSize = integer("maxSize", defaults.maxSize, SettingsValidation.MAX_SIZE_RANGE),
+            maxSize = integer("maxSize", defaults.maxSize, SettingsValidation.MAX_SIZE_RANGE, automaticZero = true),
             videoBitRateMbps = integer("videoBitRateMbps", defaults.videoBitRateMbps, SettingsValidation.BIT_RATE_RANGE),
             maxFps = integer("maxFps", defaults.maxFps, SettingsValidation.FPS_RANGE),
             videoCodec = codec("videoCodec", defaults.videoCodec, VideoCodec.entries, { it.name }, { it.serverValue }),
@@ -491,6 +499,12 @@ object SettingsCodec {
             camera = cameraCapture(defaults.camera),
             serverVersion = codec("serverVersion", defaults.serverVersion, ScrcpyServerVersion.entries,
                 { it.name }, { it.version }),
+            videoBitRateKbps = nullableInt("videoBitRateKbps", defaults.videoBitRateKbps,
+                SettingsValidation.VIDEO_BIT_RATE_KBPS_RANGE),
+            viewOnly = boolean("viewOnly", defaults.viewOnly),
+            cbrMode = boolean("cbrMode", defaults.cbrMode),
+            iFrameIntervalSec = integer("iFrameIntervalSec", defaults.iFrameIntervalSec,
+                SettingsValidation.I_FRAME_INTERVAL_RANGE),
         )
         return DecodedSettings(settings, issues.toList(), version, source)
     }

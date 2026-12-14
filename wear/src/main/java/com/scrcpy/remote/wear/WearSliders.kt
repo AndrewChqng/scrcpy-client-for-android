@@ -230,6 +230,12 @@ internal fun WearStepSliderOverlay(
             .fillMaxSize()
             .background(Color.Black.copy(alpha = 0.94f))
             .padding(horizontal = 16.dp, vertical = 14.dp)
+            .onRotaryScrollEvent { event ->
+                val delta = if (event.verticalScrollPixels > 0f) -1 else 1
+                val nextIdx = (nearestIndex + delta).coerceIn(0, steps.lastIndex)
+                if (nextIdx != nearestIndex) onValueChange(steps[nextIdx])
+                true
+            }
             .focusRequester(focusRequester)
             .focusable()
             .pointerInput(Unit) {
@@ -249,12 +255,6 @@ internal fun WearStepSliderOverlay(
                         }
                     },
                 )
-            }
-            .onRotaryScrollEvent { event ->
-                val delta = if (event.verticalScrollPixels > 0f) -1 else 1
-                val nextIdx = (nearestIndex + delta).coerceIn(0, steps.lastIndex)
-                if (nextIdx != nearestIndex) onValueChange(steps[nextIdx])
-                true
             },
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,

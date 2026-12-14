@@ -280,7 +280,7 @@ class MainActivity : ComponentActivity() {
                             pendingShareName = ingest.name
                             // A device picked while it copied gets it now.
                             viewModel.takeShareDestination()?.let { device ->
-                                startMirroring(device.host, device.port, device.id, carryShare = true)
+                                openPreConnect(device.host, device.port, device.id, device.name, carryShare = true)
                             }
                         }
                         ShareIngest.Unreadable -> {
@@ -313,7 +313,7 @@ class MainActivity : ComponentActivity() {
                     history = history,
                     onConnect = ::connectFromList,
                     onConnectEndpoint = { host, port, deviceId ->
-                        startMirroring(host, port, deviceId = deviceId, carryShare = true)
+                        openPreConnect(host, port, deviceId = deviceId, carryShare = true)
                     },
                     onScannedLink = { pendingLink = it },
                     // Pending from the moment the share arrives, not only once its copy is taken:
@@ -333,6 +333,28 @@ class MainActivity : ComponentActivity() {
                         pendingShareName = null
                     },
                 )
+                preConnectRequest?.let { req ->
+                    val globalSettings by viewModel.settings.collectAsState()
+                    val baseline = req.device.mirroringSettings?.applyTo(globalSettings) ?: globalSettings
+                    PreConnectDialog(
+                        device = req.device,
+                        initialSettings = baseline,
+                        onDismiss = { preConnectRequest = null },
+                        onConnect = { edited ->
+                            if (edited != baseline) {
+                                viewModel.updateSettings(baseline, edited)
+                            }
+                            preConnectRequest = null
+                            startMirroring(
+                                host = req.device.host,
+                                port = req.device.port,
+                                deviceId = req.device.id.ifEmpty { null },
+                                carryShare = req.carryShare,
+                                link = req.link,
+                            )
+                        },
+                    )
+                }
                 pendingLink?.let { link ->
                     // A link that points at a phone already in the list connects as that phone,
                     // so its per-device settings and touch calibration apply. Without this a
@@ -358,7 +380,7 @@ class MainActivity : ComponentActivity() {
                         onConfirm = {
                             if (pendingLink == link && (matches.size <= 1 || saved != null)) {
                                 pendingLink = null
-                                startMirroring(link.host, link.port, saved?.id, link = link)
+                                openPreConnect(link.host, link.port, saved?.id, link.name, carryShare = false, link = link)
                             }
                         },
                         onDismiss = { pendingLink = null },
@@ -473,7 +495,7 @@ class MainActivity : ComponentActivity() {
             // reappears when this session ends and can start the obsolete destination.
             pendingLink = null
             invalidLink = false
-            startMirroring(saved.host, saved.port, saved.id)
+            openPreConnect(saved.host, saved.port, saved.id, saved.name, carryShare = false)
             return
         }
         // The saved device is gone — deleted, or lost with the app's data — but the shortcut
@@ -577,9 +599,37 @@ class MainActivity : ComponentActivity() {
         super.onStop()
     }
 
+    private data class PreConnectRequest(
+        val device: SavedDevice,
+        val carryShare: Boolean = true,
+        val link: LinkEndpoint? = null,
+    )
+
+    private var preConnectRequest by mutableStateOf<PreConnectRequest?>(null)
+
+    private fun openPreConnect(
+        host: String,
+        port: Int,
+        deviceId: String? = null,
+        name: String? = null,
+        carryShare: Boolean = true,
+        link: LinkEndpoint? = null,
+    ) {
+        val saved = viewModel.devices.value.firstOrNull {
+            (deviceId != null && it.id == deviceId) || (it.host == host && it.port == port)
+        }
+        val target = saved ?: SavedDevice(
+            id = deviceId.orEmpty(),
+            name = name?.takeIf { it.isNotBlank() } ?: "$host:$port",
+            host = host,
+            port = port,
+        )
+        preConnectRequest = PreConnectRequest(target, carryShare = carryShare, link = link)
+    }
+
     private fun connectFromList(device: SavedDevice) {
         if (viewModel.queueShareDestination(device)) return
-        startMirroring(device.host, device.port, device.id, carryShare = true)
+        openPreConnect(device.host, device.port, device.id, device.name, carryShare = true)
     }
 
     /**
@@ -1813,7 +1863,10 @@ internal fun DeviceRow(
                     )
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.profile_tools_pin)) },
-                        leadingIcon = { Icon(Icons.Default.AddToHomeScreen, contentDescription = null) },
+                        leadingIcon = {
+                            @Suppress("DEPRECATION")
+                            Icon(Icons.Default.AddToHomeScreen, contentDescription = null)
+                        },
                         onClick = { menuExpanded = false; onAddToHomeScreen() },
                     )
                     DropdownMenuItem(

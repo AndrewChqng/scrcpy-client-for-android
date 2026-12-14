@@ -1478,7 +1478,7 @@ private fun MirrorScreen(
             state = deviceEncoders,
             selected = if (sessionOnly) activeSettings?.videoEncoder else configured.videoEncoder,
             codec = codec,
-            createsProfile = !sessionOnly && savedDevice?.mirroringSettings == null,
+            createsProfile = !sessionOnly && savedDevice.mirroringSettings == null,
             // Without a saved device there is no profile to write the choice to, but the session
             // in front of the user can still use it. Applying it restarts the stream, which is
             // unavoidable: an encoder is chosen when the stream is created.
@@ -1517,7 +1517,7 @@ private fun MirrorScreen(
             state = deviceAudioEncoders,
             selected = if (sessionOnly) activeSettings?.audioEncoder else configured.audioEncoder,
             codec = codec,
-            createsProfile = !sessionOnly && savedDevice?.mirroringSettings == null,
+            createsProfile = !sessionOnly && savedDevice.mirroringSettings == null,
             sessionOnly = sessionOnly,
             onSelect = { encoder ->
                 showAudioEncoders = false
@@ -1779,6 +1779,10 @@ private fun rememberMirrorActions(    viewModel: MirrorViewModel,
 ): MirrorActions {
     val sessionSettings by viewModel.activeSettings.collectAsState()
     val statsChipShown by viewModel.statsChip.collectAsState()
+    val liveStatsSummary = com.scrcpy.remote.session.formatLiveStatsSummary(
+        viewModel.videoFrames.collectAsState().value,
+        viewModel.videoLatency.collectAsState().value,
+    )
     return MirrorActions(
     onBack = {
         viewModel.send(ControlMessage.BackOrScreenOn(KeyEvent.ACTION_DOWN))
@@ -1810,6 +1814,7 @@ private fun rememberMirrorActions(    viewModel: MirrorViewModel,
     }.orEmpty(),
     onAudioSource = viewModel::useAudioSourceForSession,
     statsChipShown = statsChipShown,
+    liveStatsSummary = liveStatsSummary,
     onToggleStatsChip = { viewModel.setStatsChip(!statsChipShown) },
     onBackspace = { viewModel.sendRemoteKey(KeyEvent.KEYCODE_DEL, 0) },
     onEnter = { viewModel.sendRemoteKey(KeyEvent.KEYCODE_ENTER, 0) },

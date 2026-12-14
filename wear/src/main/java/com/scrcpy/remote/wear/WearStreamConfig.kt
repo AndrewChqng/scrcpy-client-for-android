@@ -74,6 +74,7 @@ data class WearStreamConfig(
     val turnScreenOff: Boolean = false,
     val powerOffOnClose: Boolean = false,
     val stayAwake: Boolean = false,
+    val keepActive: Boolean = false,
     val showTouches: Boolean = false,
     val audioEnabled: Boolean = false,
     val viewOnly: Boolean = false,
@@ -135,13 +136,13 @@ data class WearStreamConfig(
         val DEFAULT_VIDEO_CODEC = VideoCodec.H264
         const val BLUETOOTH_CODEC_OPTIONS = "bitrate-mode=2,i-frame-interval=10,max-bframes=0,low-latency=1,priority=0"
 
-        val RESOLUTION_OPTIONS = listOf(0, 240, 320, 480, 640, 720, 960, 1080, 1280, 1600)
+        val RESOLUTION_OPTIONS = listOf(0, 240, 320, 480, 640, 720, 960, 1080, 1280, 1600, 1920, 2560)
         val BITRATE_KBPS_OPTIONS = listOf(50, 100, 250, 500, 750, 1000, 2000, 4000, 8000, 12000, 16000, 24000, 30000)
         val FPS_OPTIONS = listOf(5, 10, 15, 24, 30, 45, 60, 90, 120)
         val CODEC_OPTIONS = listOf(VideoCodec.H264, VideoCodec.H265, VideoCodec.VP9, VideoCodec.AV1)
         val IFRAME_OPTIONS = listOf(1, 2, 5, 10, 20)
 
-        val RESOLUTION_SLIDER_STEPS = listOf(0) + (240..1600 step 40).toList()
+        val RESOLUTION_SLIDER_STEPS = listOf(0) + (240..2560 step 40).toList()
         val BITRATE_SLIDER_STEPS = listOf(
             50, 100, 150, 200, 300, 400, 500, 600, 700, 800, 900,
             1000, 1250, 1500, 1750, 2000, 2500, 3000, 3500, 4000,
@@ -176,12 +177,16 @@ object WearMirrorDefaults {
     fun toMirrorSettings(config: WearStreamConfig = WearStreamConfig()): MirrorSettings = MirrorSettings(
         maxSize = config.maxSize,
         videoBitRateMbps = (config.bitRateKbps / 1000).coerceIn(1, 30),
+        videoBitRateKbps = config.bitRateKbps,
         maxFps = config.maxFps,
         videoCodec = config.videoCodec,
+        viewOnly = config.viewOnly,
+        cbrMode = config.cbrMode || config.lowBandwidthMode,
+        iFrameIntervalSec = config.iFrameIntervalSec,
+        keepActive = config.keepActive,
         audioEnabled = config.audioEnabled,
         syncMode = PlaybackSyncMode.LOW_LATENCY,
         stayAwake = config.stayAwake,
-        keepActive = true,
         showTouches = config.showTouches,
         turnScreenOff = config.turnScreenOff,
         powerOffOnClose = config.powerOffOnClose,
@@ -217,6 +222,7 @@ private data class WearStreamConfigDto(
     val turnScreenOff: Boolean = false,
     val powerOffOnClose: Boolean = false,
     val stayAwake: Boolean = false,
+    val keepActive: Boolean = false,
     val showTouches: Boolean = false,
     val audioEnabled: Boolean = false,
     val viewOnly: Boolean = false,

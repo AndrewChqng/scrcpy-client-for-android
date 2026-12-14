@@ -88,6 +88,8 @@ class CompanionHostService : Service() {
                 )
                 getSystemService(NotificationManager::class.java)
                     ?.notify(NOTIFICATION_ID, buildNotification(lanIp, started.port, started.backend.label))
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (t: Throwable) {
                 Log.e(TAG, "Failed to start companion host", t)
                 backend.stop()

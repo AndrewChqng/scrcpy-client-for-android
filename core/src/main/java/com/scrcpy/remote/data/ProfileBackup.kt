@@ -61,11 +61,12 @@ object ProfileBackupCodec {
     }
     private val integerFields = setOf(
         "maxSize", "videoBitRateMbps", "maxFps", "touchOffsetXDp", "touchOffsetYDp",
-        "audioBufferMs", "syncOffsetMs", "displayId", "audioBitRateKbps",
+        "audioBufferMs", "syncOffsetMs", "displayId", "audioBitRateKbps", "iFrameIntervalSec",
     )
     private val booleanFields = setOf(
         "audioEnabled", "audioDup", "backgroundAudio", "stayAwake", "keepActive", "showTouches",
         "powerOffOnClose", "turnScreenOff", "captureEdgeGestures", "autoReconnect", "clipboardAutosync",
+        "viewOnly", "cbrMode",
     )
     private val version1SettingsFields = setOf(
         "maxSize", "videoBitRateMbps", "maxFps", "videoCodec", "audioEnabled", "audioCodec",
@@ -264,6 +265,11 @@ object ProfileBackupCodec {
             }
         }
         checkTypes(settings, integerFields, booleanFields)
+        settings["videoBitRateKbps"]?.takeIf { it != JsonNull }?.let { value ->
+            if (integer(value as? JsonPrimitive) == null) {
+                fail(BackupFormatReason.INVALID_DATA, "videoBitRateKbps must be an integer or null")
+            }
+        }
         settings["virtualDisplay"]?.let { value ->
             // Null and a string mean different things here, so neither may be coerced silently.
             if (value !is JsonNull && (value as? JsonPrimitive)?.isString != true) {

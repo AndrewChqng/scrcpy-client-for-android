@@ -52,9 +52,21 @@ object ScrcpyCodecs {
         }
     }
 
-    private fun mediaCodecInfos() = runCatching {
-        MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.toList()
-    }.getOrDefault(emptyList())
+    private val cachedCodecInfos: List<android.media.MediaCodecInfo> by lazy {
+        runCatching {
+            MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.toList()
+        }.getOrDefault(emptyList())
+    }
+
+    internal val supportedDecoderMimes: Set<String> by lazy {
+        cachedCodecInfos
+            .filterNot { it.isEncoder }
+            .flatMap { it.supportedTypes.asIterable() }
+            .map { it.lowercase() }
+            .toSet()
+    }
+
+    private fun mediaCodecInfos() = cachedCodecInfos
 
     private fun isHardwareCodec(info: android.media.MediaCodecInfo): Boolean =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -114,7 +126,10 @@ object ScrcpyCodecs {
      */
     fun flacCodecConfig(config: ByteArray): ByteArray {
         if (config.size >= FLAC_MAGIC.size &&
-            config.copyOfRange(0, FLAC_MAGIC.size).contentEquals(FLAC_MAGIC)
+            config[0] == FLAC_MAGIC[0] &&
+            config[1] == FLAC_MAGIC[1] &&
+            config[2] == FLAC_MAGIC[2] &&
+            config[3] == FLAC_MAGIC[3]
         ) return config
         // Last metadata block, type 0 (STREAMINFO), then its length as a 24 bit big-endian count.
         val blockHeader = byteArrayOf(
@@ -229,6 +244,15 @@ enum class VideoCodec(val serverValue: String, val label: String) {
     VP9("vp9", "VP9");
 
     companion object {
+        fun fromServerValue(name: String): VideoCodec? = when (name.lowercase()) {
+            "h264" -> H264
+            "h265", "hevc" -> H265
+            "vp8" -> VP8
+            "vp9" -> VP9
+            "av1" -> AV1
+            else -> null
+        }
+
         /**
          * Codecs this phone can actually decode.
          *
@@ -237,14 +261,7 @@ enum class VideoCodec(val serverValue: String, val label: String) {
          * device without it could not mirror at all.
          */
         fun supported(): List<VideoCodec> {
-            val decoders = runCatching {
-                MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos
-                    .filterNot { it.isEncoder }
-                    .flatMap { it.supportedTypes.asIterable() }
-                    .map { it.lowercase() }
-                    .toSet()
-            }.getOrDefault(emptySet())
-
+            val decoders = ScrcpyCodecs.supportedDecoderMimes
             if (decoders.isEmpty()) return listOf(H264)
             return entries.filter { codec ->
                 codec == H264 || ScrcpyCodecs.videoMimeType(codec).lowercase() in decoders
@@ -273,14 +290,7 @@ enum class AudioCodec(val serverValue: String, val label: String, val mimeType: 
          * server sends unless told otherwise.
          */
         fun supported(): List<AudioCodec> {
-            val decoders = runCatching {
-                MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos
-                    .filterNot { it.isEncoder }
-                    .flatMap { it.supportedTypes.asIterable() }
-                    .map { it.lowercase() }
-                    .toSet()
-            }.getOrDefault(emptySet())
-
+            val decoders = ScrcpyCodecs.supportedDecoderMimes
             if (decoders.isEmpty()) return listOf(OPUS, RAW)
             return entries.filter { codec ->
                 codec == OPUS || codec.mimeType == null || codec.mimeType.lowercase() in decoders
@@ -343,3 +353,12 @@ enum class CaptureOrientation(val serverValue: String?, @StringRes val labelRes:
     LOCK_180("@180", R.string.capture_orientation_lock_180),
     LOCK_270("@270", R.string.capture_orientation_lock_270),
 }
+
+fun DeviceEncoder.isHardware(): Boolean = when (acceleration) {
+    "hw", "hybrid" -> true
+    "sw" -> false
+    else -> !name.startsWith("c2.android.", ignoreCase = true) &&
+        !name.startsWith("OMX.google.", ignoreCase = true)
+}
+
+fun DeviceEncoder.toVideoCodec(): VideoCodec? = VideoCodec.fromServerValue(codec)

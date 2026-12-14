@@ -162,7 +162,7 @@ class SettingsCodecTest {
     @Test
     fun boundsAndTypesAreRecoveredIndividually() {
         val decoded = SettingsCodec.decodeSettings(
-            """{"maxSize":0,"videoBitRateMbps":2147483647,"maxFps":-1,
+            """{"maxSize":-1,"videoBitRateMbps":2147483647,"maxFps":-1,
                 "touchOffsetXDp":121,"touchOffsetYDp":-121,"audioEnabled":"false","stayAwake":true}""",
         )
         assertEquals(MirrorSettings(stayAwake = true), decoded.value)

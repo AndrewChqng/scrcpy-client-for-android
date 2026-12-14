@@ -27,7 +27,13 @@ import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.outlined.CameraFront
+import androidx.compose.material.icons.outlined.CameraRear
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.ScreenRotation
+import androidx.compose.material.icons.outlined.Smartphone
+import androidx.compose.material.icons.outlined.StayCurrentLandscape
+import androidx.compose.material.icons.outlined.StayCurrentPortrait
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.outlined.AvTimer
@@ -84,6 +90,8 @@ import com.scrcpy.remote.scrcpy.AppPackage
 import com.scrcpy.remote.scrcpy.EncoderName
 import com.scrcpy.remote.scrcpy.AudioCodec
 import com.scrcpy.remote.scrcpy.AudioSource
+import com.scrcpy.remote.scrcpy.CameraCapture
+import com.scrcpy.remote.scrcpy.CameraFacing
 import com.scrcpy.remote.scrcpy.CaptureOrientation
 import com.scrcpy.remote.scrcpy.VideoCodec
 import kotlin.math.roundToInt
@@ -506,7 +514,7 @@ internal fun MirroringSettingsControls(
     // the mirror feels behind their finger, and picking a smaller picture helps far more than any
     // single slider they would otherwise guess at.
     val activePreset = StreamingPreset.of(settings)
-    SelectGroup(
+    CompactOptionRow(
         caption = stringResource(R.string.setting_preset),
         options = StreamingPreset.entries,
         selected = activePreset,
@@ -518,38 +526,71 @@ internal fun MirroringSettingsControls(
     )
     Spacer(Modifier.height(18.dp))
 
-    val resolutionLabel = stringResource(R.string.setting_max_resolution, settings.maxSize)
-    Text(resolutionLabel, style = MaterialTheme.typography.bodyMedium)
-    Slider(
-        value = settings.maxSize.toFloat(),
-        onValueChange = { updateSettings(settings.copy(maxSize = (it / 160).roundToInt() * 160)) },
+    ResolutionSliderRow(
+        maxSize = settings.maxSize,
+        maxDim = 2560,
         enabled = enabled,
-        valueRange = 640f..2560f,
-        modifier = Modifier.semantics { contentDescription = resolutionLabel },
+        onChange = { updateSettings(settings.copy(maxSize = it)) },
     )
 
-    val bitrateLabel = stringResource(R.string.setting_bit_rate, settings.videoBitRateMbps)
-    Text(bitrateLabel, style = MaterialTheme.typography.bodyMedium)
-    Slider(
-        value = settings.videoBitRateMbps.toFloat(),
-        onValueChange = { updateSettings(settings.copy(videoBitRateMbps = it.roundToInt())) },
+    BitrateSliderRow(
+        currentKbps = settings.effectiveVideoBitRateKbps,
         enabled = enabled,
-        valueRange = 1f..30f,
-        modifier = Modifier.semantics { contentDescription = bitrateLabel },
+        onChange = { kbps ->
+            updateSettings(settings.copy(videoBitRateKbps = kbps, videoBitRateMbps = (kbps / 1000).coerceIn(1, 30)))
+        },
     )
 
-    val fpsLabel = stringResource(R.string.setting_max_fps, settings.maxFps)
-    Text(fpsLabel, style = MaterialTheme.typography.bodyMedium)
-    Slider(
-        value = settings.maxFps.toFloat(),
-        onValueChange = { updateSettings(settings.copy(maxFps = it.roundToInt())) },
+    FpsSliderRow(
+        maxFps = settings.maxFps,
         enabled = enabled,
-        valueRange = 15f..120f,
-        modifier = Modifier.semantics { contentDescription = fpsLabel },
+        onChange = { updateSettings(settings.copy(maxFps = it)) },
     )
 
     Spacer(Modifier.height(18.dp))
-    SelectGroup(
+    val videoSourceOptions = remember { listOf<CameraFacing?>(null, CameraFacing.BACK, CameraFacing.FRONT) }
+    IconOptionRow(
+        caption = "Video source",
+        options = videoSourceOptions,
+        selected = settings.camera?.facing,
+        enabled = enabled,
+        onSelect = { facing ->
+            updateSettings(settings.copy(camera = facing?.let { CameraCapture(facing = it) }))
+        },
+        icon = { facing ->
+            when (facing) {
+                null -> Icons.Outlined.Smartphone
+                CameraFacing.BACK -> Icons.Outlined.CameraRear
+                CameraFacing.FRONT -> Icons.Outlined.CameraFront
+                CameraFacing.EXTERNAL -> Icons.Outlined.CameraRear
+            }
+        },
+        label = { facing ->
+            when (facing) {
+                null -> "Screen"
+                CameraFacing.BACK -> "Back"
+                CameraFacing.FRONT -> "Front"
+                CameraFacing.EXTERNAL -> "Ext"
+            }
+        },
+    )
+
+    Spacer(Modifier.height(18.dp))
+    SwitchRow("CBR low-latency mode", settings.cbrMode, enabled) {
+        updateSettings(settings.copy(cbrMode = it))
+    }
+    NumericSliderRow(
+        label = "I-frame interval: ${settings.iFrameIntervalSec}s",
+        value = settings.iFrameIntervalSec,
+        range = 1..60,
+        enabled = enabled,
+        suffix = "s",
+        onSliderChange = { updateSettings(settings.copy(iFrameIntervalSec = it.roundToInt().coerceIn(1, 60))) },
+        onManualValueChange = { updateSettings(settings.copy(iFrameIntervalSec = it)) },
+    )
+
+    Spacer(Modifier.height(18.dp))
+    CompactOptionRow(
         caption = stringResource(R.string.setting_video_codec),
         options = VideoCodec.entries.filter { it in supportedVideoCodecs || it == settings.videoCodec },
         selected = settings.videoCodec,
@@ -571,14 +612,30 @@ internal fun MirroringSettingsControls(
     }
 
     Spacer(Modifier.height(18.dp))
-    SelectGroup(
+    IconOptionRow(
         caption = stringResource(R.string.setting_capture_orientation),
         options = CaptureOrientation.entries,
         selected = settings.captureOrientation,
         enabled = enabled,
         onSelect = { updateSettings(settings.copy(captureOrientation = it)) },
+        icon = { orientation ->
+            when (orientation) {
+                CaptureOrientation.FOLLOW_DEVICE, CaptureOrientation.LOCK_CURRENT -> Icons.Outlined.ScreenRotation
+                CaptureOrientation.LOCK_0, CaptureOrientation.LOCK_180 -> Icons.Outlined.StayCurrentPortrait
+                CaptureOrientation.LOCK_90, CaptureOrientation.LOCK_270 -> Icons.Outlined.StayCurrentLandscape
+            }
+        },
+        label = { orientation ->
+            when (orientation) {
+                CaptureOrientation.FOLLOW_DEVICE -> "Auto"
+                CaptureOrientation.LOCK_CURRENT -> "Lock"
+                CaptureOrientation.LOCK_0 -> "0°"
+                CaptureOrientation.LOCK_90 -> "90°"
+                CaptureOrientation.LOCK_180 -> "180°"
+                CaptureOrientation.LOCK_270 -> "270°"
+            }
+        },
         footer = stringResource(R.string.setting_capture_orientation_help),
-        label = { stringResource(it.labelRes) },
     )
     Spacer(Modifier.height(18.dp))
 
@@ -734,14 +791,14 @@ internal fun MirroringSettingsControls(
         )
         Spacer(Modifier.height(18.dp))
         val audioBitRateLabel = stringResource(R.string.setting_audio_bit_rate, settings.audioBitRateKbps)
-        Text(audioBitRateLabel, style = MaterialTheme.typography.bodyMedium)
-        Slider(
-            value = settings.audioBitRateKbps.toFloat(),
-            onValueChange = { updateSettings(settings.copy(audioBitRateKbps = it.roundToInt())) },
+        NumericSliderRow(
+            label = audioBitRateLabel,
+            value = settings.audioBitRateKbps,
+            range = SettingsValidation.AUDIO_BIT_RATE_RANGE,
             enabled = enabled,
-            valueRange = SettingsValidation.AUDIO_BIT_RATE_RANGE.first.toFloat()..
-                SettingsValidation.AUDIO_BIT_RATE_RANGE.last.toFloat(),
-            modifier = Modifier.semantics { contentDescription = audioBitRateLabel },
+            suffix = "kbps",
+            onSliderChange = { updateSettings(settings.copy(audioBitRateKbps = it.roundToInt())) },
+            onManualValueChange = { updateSettings(settings.copy(audioBitRateKbps = it)) },
         )
         Text(
             stringResource(R.string.setting_audio_bit_rate_help),
@@ -773,6 +830,9 @@ internal fun MirroringSettingsControls(
     }
 
     SectionHeading(stringResource(R.string.release_input_heading), Icons.Outlined.TouchApp)
+    SwitchRow("View-only mode", settings.viewOnly, enabled) {
+        updateSettings(settings.copy(viewOnly = it))
+    }
     calibrationControls()
     SwitchRow(stringResource(R.string.setting_clipboard_autosync), settings.clipboardAutosync, enabled) {
         updateSettings(settings.copy(clipboardAutosync = it))
@@ -841,12 +901,14 @@ private fun PlaybackSettingsControls(
                 modifier = Modifier.heightIn(min = 48.dp),
             ) { Text(stringResource(R.string.setting_sync_offset_reset)) }
         }
-        Slider(
-            value = settings.syncOffsetMs.toFloat(),
-            onValueChange = { onSettingsChange(settings.copy(syncOffsetMs = it.roundToInt())) },
+        NumericSliderRow(
+            label = offsetLabel,
+            value = settings.syncOffsetMs,
+            range = SettingsValidation.SYNC_OFFSET_RANGE,
             enabled = enabled,
-            valueRange = SettingsValidation.SYNC_OFFSET_RANGE.first.toFloat()..SettingsValidation.SYNC_OFFSET_RANGE.last.toFloat(),
-            modifier = Modifier.semantics { contentDescription = offsetLabel },
+            suffix = "ms",
+            onSliderChange = { onSettingsChange(settings.copy(syncOffsetMs = it.roundToInt())) },
+            onManualValueChange = { onSettingsChange(settings.copy(syncOffsetMs = it)) },
         )
     }
 
@@ -872,13 +934,14 @@ private fun PlaybackSettingsControls(
     Text(stringResource(R.string.setting_audio_buffer_help), style = MaterialTheme.typography.bodySmall)
     if (settings.audioBufferMs != 0) {
         val bufferLabel = stringResource(R.string.setting_audio_buffer_value, settings.audioBufferMs)
-        Text(bufferLabel, style = MaterialTheme.typography.bodyMedium)
-        Slider(
-            value = settings.audioBufferMs.toFloat(),
-            onValueChange = { onSettingsChange(settings.copy(audioBufferMs = it.roundToInt())) },
+        NumericSliderRow(
+            label = bufferLabel,
+            value = settings.audioBufferMs,
+            range = SettingsValidation.AUDIO_BUFFER_RANGE,
             enabled = enabled,
-            valueRange = SettingsValidation.AUDIO_BUFFER_RANGE.first.toFloat()..SettingsValidation.AUDIO_BUFFER_RANGE.last.toFloat(),
-            modifier = Modifier.semantics { contentDescription = bufferLabel },
+            suffix = "ms",
+            onSliderChange = { onSettingsChange(settings.copy(audioBufferMs = it.roundToInt())) },
+            onManualValueChange = { onSettingsChange(settings.copy(audioBufferMs = it)) },
         )
     }
 
@@ -888,6 +951,124 @@ private fun PlaybackSettingsControls(
     }
     Text(stringResource(R.string.setting_auto_reconnect_help), style = MaterialTheme.typography.bodySmall)
     Text(stringResource(R.string.setting_playback_apply_help), style = MaterialTheme.typography.bodySmall)
+}
+
+@Composable
+internal fun NumericSliderRow(
+    label: String,
+    value: Int,
+    range: IntRange,
+    enabled: Boolean,
+    suffix: String = "",
+    sliderValue: Float = value.toFloat(),
+    sliderRange: ClosedFloatingPointRange<Float> = range.first.toFloat()..range.last.toFloat(),
+    sliderSteps: Int = 0,
+    onSliderChange: (Float) -> Unit,
+    onManualValueChange: (Int) -> Unit,
+) {
+    var text by remember(value) { mutableStateOf(value.toString()) }
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.weight(1f),
+        )
+        OutlinedTextField(
+            value = text,
+            onValueChange = { raw ->
+                val filtered = raw.filter { it.isDigit() || (range.first < 0 && it == '-') }
+                text = filtered
+                filtered.toIntOrNull()?.takeIf { it in range }?.let(onManualValueChange)
+            },
+            enabled = enabled,
+            singleLine = true,
+            suffix = if (suffix.isNotEmpty()) ({ Text(suffix, style = MaterialTheme.typography.bodySmall) }) else null,
+            keyboardOptions = KeyboardOptions(keyboardType = if (range.first < 0) KeyboardType.Text else KeyboardType.Number),
+            modifier = Modifier.width(104.dp),
+        )
+    }
+    Slider(
+        value = sliderValue.coerceIn(sliderRange.start, sliderRange.endInclusive),
+        onValueChange = onSliderChange,
+        enabled = enabled,
+        valueRange = sliderRange,
+        steps = sliderSteps,
+        modifier = Modifier.semantics { contentDescription = label },
+    )
+}
+
+@Composable
+private fun <T> IconOptionRow(
+    caption: String,
+    options: List<T>,
+    selected: T,
+    enabled: Boolean,
+    onSelect: (T) -> Unit,
+    icon: (T) -> androidx.compose.ui.graphics.vector.ImageVector,
+    label: (T) -> String,
+    footer: String? = null,
+) {
+    Text(caption, style = MaterialTheme.typography.titleSmall)
+    Spacer(Modifier.height(8.dp))
+    FlowRow(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        for (option in options) {
+            val isSelected = option == selected
+            val text = label(option)
+            FilterChip(
+                selected = isSelected,
+                onClick = { onSelect(option) },
+                enabled = enabled,
+                leadingIcon = { Icon(icon(option), contentDescription = text, modifier = Modifier.size(18.dp)) },
+                label = { Text(text) },
+                modifier = Modifier.heightIn(min = 48.dp),
+            )
+        }
+    }
+    if (footer != null) {
+        Spacer(Modifier.height(6.dp))
+        Text(footer, style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+@Composable
+internal fun <T> CompactOptionRow(
+    caption: String,
+    options: List<T>,
+    selected: T?,
+    enabled: Boolean,
+    onSelect: (T) -> Unit,
+    label: @Composable (T) -> String,
+    footer: String? = null,
+) {
+    Text(caption, style = MaterialTheme.typography.titleSmall)
+    Spacer(Modifier.height(8.dp))
+    FlowRow(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        for (option in options) {
+            val isSelected = option == selected
+            val text = label(option)
+            FilterChip(
+                selected = isSelected,
+                onClick = { onSelect(option) },
+                enabled = enabled,
+                label = { Text(text) },
+                modifier = Modifier.heightIn(min = 48.dp),
+            )
+        }
+    }
+    if (footer != null) {
+        Spacer(Modifier.height(6.dp))
+        Text(footer, style = MaterialTheme.typography.bodySmall)
+    }
 }
 
 @Composable
@@ -985,3 +1166,70 @@ private val SettingsDraftSaver = Saver<MirrorSettings, String>(
     save = { SettingsCodec.encodeDraft(it) },
     restore = { SettingsCodec.decodeDraft(it) },
 )
+
+@Composable
+internal fun ResolutionSliderRow(
+    maxSize: Int,
+    maxDim: Int,
+    enabled: Boolean,
+    onChange: (Int) -> Unit,
+) {
+    val label = if (maxSize == 0) "Max resolution: Native" else "Max resolution: $maxSize px"
+    NumericSliderRow(
+        label = label,
+        value = maxSize.coerceIn(0, maxDim),
+        range = 0..maxDim,
+        enabled = enabled,
+        suffix = "px",
+        onSliderChange = { raw ->
+            val snapped = if (raw < 240f) 0 else ((raw / 80f).roundToInt() * 80).coerceIn(240, maxDim)
+            onChange(snapped)
+        },
+        onManualValueChange = { manual ->
+            onChange(if (manual == 0) 0 else manual.coerceIn(240, maxDim))
+        },
+    )
+}
+
+@Composable
+internal fun BitrateSliderRow(
+    currentKbps: Int,
+    enabled: Boolean,
+    onChange: (Int) -> Unit,
+) {
+    val steps = com.scrcpy.remote.session.STREAM_BITRATE_STEPS_KBPS
+    val idx = remember(currentKbps) {
+        steps.indices.minByOrNull { kotlin.math.abs(steps[it] - currentKbps) } ?: 0
+    }
+    NumericSliderRow(
+        label = "Bit rate: ${com.scrcpy.remote.session.formatBitrateKbps(currentKbps)}",
+        value = currentKbps,
+        range = 50..30000,
+        enabled = enabled,
+        suffix = "kbps",
+        sliderValue = idx.toFloat(),
+        sliderRange = 0f..steps.lastIndex.toFloat(),
+        sliderSteps = (steps.size - 2).coerceAtLeast(0),
+        onSliderChange = { raw ->
+            onChange(steps[raw.roundToInt().coerceIn(0, steps.lastIndex)])
+        },
+        onManualValueChange = onChange,
+    )
+}
+
+@Composable
+internal fun FpsSliderRow(
+    maxFps: Int,
+    enabled: Boolean,
+    onChange: (Int) -> Unit,
+) {
+    NumericSliderRow(
+        label = "Max FPS: $maxFps",
+        value = maxFps,
+        range = 5..120,
+        enabled = enabled,
+        suffix = "fps",
+        onSliderChange = { onChange(it.roundToInt().coerceIn(5, 120)) },
+        onManualValueChange = onChange,
+    )
+}

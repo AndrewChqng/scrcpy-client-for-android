@@ -183,14 +183,31 @@ data class MirrorSettings(
      * sole current release (see [ScrcpyServerVersion]); it is not a user-selectable setting.
      */
     val serverVersion: ScrcpyServerVersion = ScrcpyServerVersion.DEFAULT,
+    val videoBitRateKbps: Int? = null,
+    val viewOnly: Boolean = false,
+    val cbrMode: Boolean = false,
+    val iFrameIntervalSec: Int = 10,
 ) {
+    val effectiveVideoBitRateKbps: Int
+        get() = videoBitRateKbps ?: (videoBitRateMbps * 1000)
+
+    val effectiveVideoCodecOptions: String?
+        get() = if (cbrMode) {
+            "bitrate-mode=2,i-frame-interval=$iFrameIntervalSec,max-bframes=0,low-latency=1,priority=0"
+        } else if (iFrameIntervalSec != 10) {
+            "i-frame-interval=$iFrameIntervalSec"
+        } else {
+            null
+        }
+
     fun toOptions(): ScrcpyOptions = ScrcpyOptions(
         maxSize = maxSize,
-        videoBitRate = videoBitRateMbps * 1_000_000,
+        videoBitRate = effectiveVideoBitRateKbps * 1_000,
         maxFps = maxFps,
         videoCodec = videoCodec,
         captureOrientation = captureOrientation,
         videoEncoder = videoEncoder?.takeIf { it.isNotBlank() },
+        videoCodecOptions = effectiveVideoCodecOptions,
         audio = audioEnabled,
         audioCodec = audioCodec,
         audioEncoder = audioEncoder?.takeIf { it.isNotBlank() },
@@ -200,6 +217,7 @@ data class MirrorSettings(
         keepActive = keepActive,
         showTouches = showTouches,
         powerOffOnClose = powerOffOnClose,
+        control = !viewOnly && camera == null,
         newDisplay = virtualDisplay?.let(VirtualDisplaySpec::normalize),
         displayId = displayId,
         audioBitRate = audioBitRateKbps * 1_000,

@@ -8,9 +8,11 @@ import java.net.URISyntaxException
 import java.util.regex.Pattern
 
 object SettingsValidation {
-    val MAX_SIZE_RANGE = 640..2560
+    val MAX_SIZE_RANGE = 240..2560
     val BIT_RATE_RANGE = 1..30
-    val FPS_RANGE = 15..120
+    val VIDEO_BIT_RATE_KBPS_RANGE = 50..30_000
+    val FPS_RANGE = 5..120
+    val I_FRAME_INTERVAL_RANGE = 1..60
     val TOUCH_OFFSET_RANGE = -120..120
     val AUDIO_BUFFER_RANGE = 20..250
     /** What the server and the codecs will accept; Opus and AAC are both sensible across it. */
@@ -33,9 +35,13 @@ object SettingsValidation {
         fun check(field: String, value: Int, range: IntRange) {
             if (value !in range) put(field, "Must be between ${range.first} and ${range.last}")
         }
-        check("maxSize", settings.maxSize, MAX_SIZE_RANGE)
+        if (settings.maxSize != 0 && settings.maxSize !in MAX_SIZE_RANGE) {
+            put("maxSize", "Must be 0 (native) or between ${MAX_SIZE_RANGE.first} and ${MAX_SIZE_RANGE.last}")
+        }
         check("videoBitRateMbps", settings.videoBitRateMbps, BIT_RATE_RANGE)
+        settings.videoBitRateKbps?.let { check("videoBitRateKbps", it, VIDEO_BIT_RATE_KBPS_RANGE) }
         check("maxFps", settings.maxFps, FPS_RANGE)
+        check("iFrameIntervalSec", settings.iFrameIntervalSec, I_FRAME_INTERVAL_RANGE)
         check("touchOffsetXDp", settings.touchOffsetXDp, TOUCH_OFFSET_RANGE)
         check("touchOffsetYDp", settings.touchOffsetYDp, TOUCH_OFFSET_RANGE)
         if (settings.audioBufferMs != 0 && settings.audioBufferMs !in AUDIO_BUFFER_RANGE) {
