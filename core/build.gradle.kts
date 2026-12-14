@@ -139,7 +139,7 @@ tasks.withType<Test>().configureEach {
     dependsOn(buildScrcpyServer)
     val module = layout.projectDirectory
     inputs.dir(module.dir("src/main/assets"))
-        .withPropertyName("sourceAssets").withPathSensitivity(PathSensitivity.RELATIVE)
+        .withPropertyName("sourceAssets").withPathSensitivity(PathSensitivity.RELATIVE).optional()
     inputs.dir(scrcpyGeneratedAssetsDir)
         .withPropertyName("generatedAssets").withPathSensitivity(PathSensitivity.RELATIVE)
     inputs.dir(module.dir("src/main/java"))
