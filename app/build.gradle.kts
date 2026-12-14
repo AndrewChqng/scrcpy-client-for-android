@@ -199,6 +199,14 @@ kotlin {
     }
 }
 
+tasks.withType<KotlinCompile>().configureEach {
+    if (name == "compileDebugAndroidTestKotlin") {
+        val coreDebugClasses = project(":core").layout.buildDirectory
+            .dir("tmp/kotlin-classes/debug").get().asFile.absolutePath
+        friendPaths.from(coreDebugClasses)
+    }
+}
+
 // Hook real artifact tasks, including abbreviated CLI task selection and aggregate assemble.
 // Do not gate preReleaseBuild: lint and unit tests must not require a publication key.
 tasks.configureEach {
