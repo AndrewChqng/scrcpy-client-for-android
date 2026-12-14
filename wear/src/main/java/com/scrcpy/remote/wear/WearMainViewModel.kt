@@ -6,6 +6,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.scrcpy.remote.adb.AdbPairingController
 import com.scrcpy.remote.adb.AdbPairingState
+import com.scrcpy.remote.adb.AdbQrPairing
 import com.scrcpy.remote.adb.LanAdbService
 import com.scrcpy.remote.adb.NsdAdbBrowser
 import com.scrcpy.remote.data.DeviceIcon
@@ -157,6 +158,8 @@ class WearMainViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun resetPairingState() = pairingController.reset()
+
+    fun pairWithQr(qr: AdbQrPairing) = pairingController.pairWithQr(qr)
 
     fun startProbe(request: WearConnectRequest) {
         probeJob?.cancel()

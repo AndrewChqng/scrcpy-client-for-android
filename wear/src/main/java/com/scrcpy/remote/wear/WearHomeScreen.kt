@@ -94,6 +94,7 @@ internal fun WearHomeScreen(
     onPairDiscovered: (LanAdbService) -> Unit,
     onOpenAdd: () -> Unit,
     onOpenPair: () -> Unit,
+    onOpenQrPair: () -> Unit,
     onOpenStreamSettings: () -> Unit,
     onCycleDisplayMode: () -> Unit,
 ) {
@@ -232,6 +233,15 @@ internal fun WearHomeScreen(
                     onClick = onOpenPair,
                     label = { Text(stringResource(R.string.pair_device)) },
                     icon = { Icon(WearIcons.Link, contentDescription = null) },
+                    colors = ChipDefaults.secondaryChipColors(),
+                )
+            }
+            item {
+                Chip(
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = onOpenQrPair,
+                    label = { Text("Pair via QR") },
+                    icon = { Icon(WearIcons.Apps, contentDescription = null) },
                     colors = ChipDefaults.secondaryChipColors(),
                 )
             }

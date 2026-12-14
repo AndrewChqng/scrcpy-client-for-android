@@ -114,6 +114,7 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.play.services.wearable)
+    implementation(libs.zxing.core)
 
     testImplementation(libs.junit)
 }

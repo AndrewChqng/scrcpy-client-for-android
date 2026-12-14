@@ -86,6 +86,7 @@ internal sealed interface WearScreen {
     data object Home : WearScreen
     data object AddDevice : WearScreen
     data class PairDevice(val initialHost: String = "", val initialPort: String = "") : WearScreen
+    data object QrPair : WearScreen
     data object StreamSettings : WearScreen
     data class DeviceCheck(val request: WearConnectRequest) : WearScreen
 }
@@ -103,7 +104,7 @@ class WearMainActivity : ComponentActivity() {
                 BackHandler(enabled = screen != WearScreen.Home) {
                     when (screen) {
                         is WearScreen.DeviceCheck -> viewModel.clearProbe()
-                        is WearScreen.PairDevice -> viewModel.resetPairingState()
+                        is WearScreen.PairDevice, WearScreen.QrPair -> viewModel.resetPairingState()
                         else -> Unit
                     }
                     screen = WearScreen.Home
@@ -200,6 +201,10 @@ class WearMainActivity : ComponentActivity() {
                             viewModel.resetPairingState()
                             screen = WearScreen.PairDevice()
                         },
+                        onOpenQrPair = {
+                            viewModel.resetPairingState()
+                            screen = WearScreen.QrPair
+                        },
                         onOpenStreamSettings = { screen = WearScreen.StreamSettings },
                         onCycleDisplayMode = { viewModel.cycleDisplayMode() },
                     )
@@ -225,6 +230,15 @@ class WearMainActivity : ComponentActivity() {
                         initialPort = current.initialPort,
                         pairingState = pairingState,
                         onPair = { host, port, code -> viewModel.pairDevice(host, port, code) },
+                        onBack = {
+                            viewModel.resetPairingState()
+                            screen = WearScreen.Home
+                        },
+                    )
+
+                    WearScreen.QrPair -> WearQrPairingScreen(
+                        pairingState = pairingState,
+                        onStartQrPairing = { viewModel.pairWithQr(it) },
                         onBack = {
                             viewModel.resetPairingState()
                             screen = WearScreen.Home
