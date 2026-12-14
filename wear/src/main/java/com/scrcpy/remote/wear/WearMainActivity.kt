@@ -101,6 +101,12 @@ class WearMainActivity : ComponentActivity() {
         setContent {
             MaterialTheme {
                 var screen by remember { mutableStateOf<WearScreen>(WearScreen.Home) }
+                LaunchedEffect(pendingDeepLink) {
+                    val req = pendingDeepLink ?: return@LaunchedEffect
+                    pendingDeepLink = null
+                    viewModel.startProbe(req)
+                    screen = WearScreen.DeviceCheck(req)
+                }
                 BackHandler(enabled = screen != WearScreen.Home) {
                     when (screen) {
                         is WearScreen.DeviceCheck -> viewModel.clearProbe()
@@ -292,6 +298,8 @@ class WearMainActivity : ComponentActivity() {
                                 streamConfig = streamConfig,
                                 directCompanion = current.request.directCompanion,
                                 wearNodeId = current.request.wearNodeId,
+                                phoneWidth = result.phoneWidth,
+                                phoneHeight = result.phoneHeight,
                             )
                         },
                         onBack = {
@@ -320,14 +328,15 @@ class WearMainActivity : ComponentActivity() {
         super.onStop()
     }
 
+    private var pendingDeepLink by mutableStateOf<WearConnectRequest?>(null)
+
     private fun handleIntent(intent: Intent?) {
         val target = ScrcpyDeepLinks.parse(intent?.data?.toString()) ?: return
-        launchMirror(
+        pendingDeepLink = WearConnectRequest(
             host = target.host,
             port = target.port,
             deviceId = null,
             deviceName = target.host,
-            streamConfig = viewModel.streamConfig.value,
             directCompanion = target.direct,
         )
     }
@@ -340,6 +349,8 @@ class WearMainActivity : ComponentActivity() {
         streamConfig: WearStreamConfig,
         directCompanion: Boolean,
         wearNodeId: String? = null,
+        phoneWidth: Int = 0,
+        phoneHeight: Int = 0,
     ) {
         viewModel.saveLastDevice(host, port, deviceId, deviceName, directCompanion, wearNodeId)
         startActivity(
@@ -352,6 +363,8 @@ class WearMainActivity : ComponentActivity() {
                 streamConfig = streamConfig,
                 directCompanion = directCompanion,
                 wearNodeId = wearNodeId,
+                phoneWidth = phoneWidth,
+                phoneHeight = phoneHeight,
             ),
         )
     }

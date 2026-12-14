@@ -101,6 +101,7 @@ internal fun WearHomeScreen(
     onCycleDisplayMode: () -> Unit,
 ) {
     val listState = rememberScalingLazyListState()
+    var pendingDelete by remember { mutableStateOf<SavedDevice?>(null) }
     val focusRequester = remember { FocusRequester() }
     LaunchedEffect(Unit) { focusRequester.requestFocus() }
     Scaffold(
@@ -162,7 +163,7 @@ internal fun WearHomeScreen(
                             colors = ChipDefaults.primaryChipColors(),
                         )
                         Button(
-                            onClick = { onDeleteSaved(device) },
+                            onClick = { pendingDelete = device },
                             modifier = Modifier.size(36.dp),
                             colors = ButtonDefaults.secondaryButtonColors(),
                         ) {
@@ -274,6 +275,40 @@ internal fun WearHomeScreen(
                     icon = { Icon(WearIcons.Tune, contentDescription = null) },
                     colors = ChipDefaults.secondaryChipColors(),
                 )
+            }
+        }
+        pendingDelete?.let { target ->
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.92f))
+                    .padding(horizontal = 16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Text(
+                    text = "Remove ${target.name}?",
+                    style = MaterialTheme.typography.title3,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    CompactChip(
+                        onClick = { pendingDelete = null },
+                        label = { Text("Cancel") },
+                        colors = ChipDefaults.secondaryChipColors(),
+                    )
+                    CompactChip(
+                        onClick = {
+                            onDeleteSaved(target)
+                            pendingDelete = null
+                        },
+                        label = { Text("Delete") },
+                        colors = ChipDefaults.primaryChipColors(),
+                    )
+                }
             }
         }
     }

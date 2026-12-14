@@ -187,7 +187,7 @@ internal fun WearStreamSettingsScreen(
                 item {
                     LongPressWearChip(
                         label = "Sent Resolution",
-                        secondaryLabel = "${config.maxSize}p (no audio)",
+                        secondaryLabel = "${WearStreamConfig.formatResolution(config.maxSize)} (${if (config.audioEnabled) "audio" else "no audio"})",
                         icon = WearIcons.PhotoSizeSelectLarge,
                         steps = resSliderSteps,
                         currentValue = config.maxSize,
@@ -276,9 +276,9 @@ internal fun WearStreamSettingsScreen(
                         secondaryLabel = {
                             Text(
                                 text = if (config.lowBandwidthMode) {
-                                    "Active · 640p · 600k · 20fps"
+                                    "Active · 480p · 600k · 20fps"
                                 } else {
-                                    "640p · 600k · 20fps · CBR"
+                                    "480p · 600k · 20fps · CBR"
                                 },
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,

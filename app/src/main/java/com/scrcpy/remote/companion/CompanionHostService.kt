@@ -35,6 +35,10 @@ data class CompanionHostState(
     val backend: ActiveBackend? = null,
     val hostIp: String? = null,
     val port: Int = DirectBridgeProtocol.DEFAULT_PORT,
+    val securityEnabled: Boolean = true,
+    val pin: String? = null,
+    val authSecret: String? = null,
+    val certFingerprint: String? = null,
     val error: String? = null,
 )
 
@@ -62,6 +66,7 @@ class CompanionHostService : Service() {
         val mode = HostMode.entries.firstOrNull { it.name == modeName } ?: HostMode.AUTO
         val port = intent?.getIntExtra(EXTRA_PORT, DirectBridgeProtocol.DEFAULT_PORT)
             ?: DirectBridgeProtocol.DEFAULT_PORT
+        val securityEnabled = intent?.getBooleanExtra(EXTRA_SECURITY_ENABLED, true) ?: true
 
         val ip = resolveLanIp(this) ?: "127.0.0.1"
         val notification = buildNotification(ip, port, "starting")
@@ -71,12 +76,26 @@ class CompanionHostService : Service() {
             startForeground(NOTIFICATION_ID, notification)
         }
 
+        val authSecret = if (securityEnabled) com.scrcpy.remote.scrcpy.DirectBridgeTls.generateAuthSecret() else null
+        val authPin = if (securityEnabled) com.scrcpy.remote.scrcpy.DirectBridgeTls.generatePin() else null
+
         startJob?.cancel()
-        _state.value = CompanionHostState(starting = true, hostIp = ip, port = port)
+        _state.value = CompanionHostState(
+            starting = true,
+            hostIp = ip,
+            port = port,
+            securityEnabled = securityEnabled,
+        )
         startJob = scope.launch {
             try {
                 backend.stop()
-                val started = backend.start(mode, port)
+                val started = backend.start(
+                    mode = mode,
+                    port = port,
+                    tlsEnabled = securityEnabled,
+                    authSecret = authSecret,
+                    authPin = authPin,
+                )
                 registerMdns(started.port)
                 val lanIp = resolveLanIp(this@CompanionHostService) ?: ip
                 _state.value = CompanionHostState(
@@ -85,6 +104,10 @@ class CompanionHostService : Service() {
                     backend = started.backend,
                     hostIp = lanIp,
                     port = started.port,
+                    securityEnabled = securityEnabled,
+                    pin = authPin,
+                    authSecret = authSecret,
+                    certFingerprint = started.certFingerprint,
                 )
                 getSystemService(NotificationManager::class.java)
                     ?.notify(NOTIFICATION_ID, buildNotification(lanIp, started.port, started.backend.label))
@@ -116,7 +139,10 @@ class CompanionHostService : Service() {
 
     private fun stopHost(preserveError: Boolean = false) {
         unregisterMdns()
-        backend.stop()
+        Thread({ runCatching { backend.stop() } }, "host-stop").apply {
+            isDaemon = true
+            start()
+        }
         val previousError = if (preserveError) _state.value.error else null
         _state.value = CompanionHostState(error = previousError)
     }
@@ -182,14 +208,21 @@ class CompanionHostService : Service() {
         private const val ACTION_STOP = "com.scrcpy.remote.companion.STOP"
         private const val EXTRA_MODE = "mode"
         private const val EXTRA_PORT = "port"
+        private const val EXTRA_SECURITY_ENABLED = "security_enabled"
 
         private val _state = MutableStateFlow(CompanionHostState())
         val state: StateFlow<CompanionHostState> = _state.asStateFlow()
 
-        fun start(context: Context, mode: HostMode, port: Int = DirectBridgeProtocol.DEFAULT_PORT) {
+        fun start(
+            context: Context,
+            mode: HostMode,
+            port: Int = DirectBridgeProtocol.DEFAULT_PORT,
+            securityEnabled: Boolean = true,
+        ) {
             val intent = Intent(context, CompanionHostService::class.java)
                 .putExtra(EXTRA_MODE, mode.name)
                 .putExtra(EXTRA_PORT, port)
+                .putExtra(EXTRA_SECURITY_ENABLED, securityEnabled)
             context.startForegroundService(intent)
         }
 

@@ -100,7 +100,7 @@ class WearMirrorActivity : ComponentActivity() {
                 node,
                 options,
                 wmSize = wmSize,
-                onTransportSelected = { transportLabel = it },
+                onTransportSelected = { label -> runOnUiThread { transportLabel = label } },
             )
         }
         viewModel.connect(
@@ -398,6 +398,7 @@ class WearMirrorActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        idleHandler.removeCallbacks(finishWhenIdle)
         if (isFinishing) {
             viewModel.disconnect()
         }

@@ -640,20 +640,43 @@ class ScrcpySession private constructor(
             startup: StartupResources = StartupResources(),
             onVideoConnecting: () -> Unit = {},
             onControlConnecting: () -> Unit = {},
+            tlsEnabled: Boolean = false,
+            authSecret: String? = null,
+            certFingerprint: String? = null,
         ): ScrcpyByteStreams {
-            val videoSocket = java.net.Socket()
-            val controlSocket = java.net.Socket()
+            val sslFactory = if (tlsEnabled) {
+                DirectBridgeTls.createClientSslContext(certFingerprint).socketFactory
+            } else null
+            fun openConnectedSocket(): java.net.Socket {
+                val raw = java.net.Socket()
+                startup.trackTransport(raw)
+                raw.tcpNoDelay = true
+                raw.soTimeout = socketTimeoutMs
+                raw.connect(java.net.InetSocketAddress(host, port), connectTimeoutMs)
+                if (sslFactory != null) {
+                    val ssl = sslFactory.createSocket(raw, host, port, true) as javax.net.ssl.SSLSocket
+                    startup.trackTransport(ssl)
+                    ssl.soTimeout = socketTimeoutMs
+                    ssl.startHandshake()
+                    return ssl
+                }
+                return raw
+            }
+            var videoSocket: java.net.Socket? = null
+            var controlSocket: java.net.Socket? = null
             try {
-                startup.trackTransport(videoSocket)
-                videoSocket.tcpNoDelay = true
-                videoSocket.soTimeout = socketTimeoutMs
-                videoSocket.connect(java.net.InetSocketAddress(host, port), connectTimeoutMs)
+                val vSock = openConnectedSocket()
+                videoSocket = vSock
 
                 onVideoConnecting()
-                val videoIn = videoSocket.getInputStream()
+                val videoIn = vSock.getInputStream()
+                val videoOut = vSock.getOutputStream()
+                if (!authSecret.isNullOrBlank()) {
+                    DirectBridgeProtocol.performAuthHandshake(videoIn, videoOut, authSecret)
+                }
                 DirectBridgeProtocol.performVideoHandshake(
                     input = videoIn,
-                    output = videoSocket.getOutputStream(),
+                    output = videoOut,
                     token = token,
                     options = options,
                     wmSize = wmSize,
@@ -662,13 +685,14 @@ class ScrcpySession private constructor(
 
                 startup.checkActive()
                 onControlConnecting()
-                startup.trackTransport(controlSocket)
-                controlSocket.tcpNoDelay = true
-                controlSocket.soTimeout = socketTimeoutMs
-                controlSocket.connect(java.net.InetSocketAddress(host, port), connectTimeoutMs)
+                val cSock = openConnectedSocket()
+                controlSocket = cSock
 
-                val controlIn = controlSocket.getInputStream()
-                val controlOut = controlSocket.getOutputStream()
+                val controlIn = cSock.getInputStream()
+                val controlOut = cSock.getOutputStream()
+                if (!authSecret.isNullOrBlank()) {
+                    DirectBridgeProtocol.performAuthHandshake(controlIn, controlOut, authSecret)
+                }
                 DirectBridgeProtocol.performControlHandshake(
                     input = controlIn,
                     output = controlOut,
@@ -676,18 +700,18 @@ class ScrcpySession private constructor(
                     errorFallback = "Companion refused control stream",
                 )
 
-                videoSocket.soTimeout = 0
-                controlSocket.soTimeout = 0
+                vSock.soTimeout = 0
+                cSock.soTimeout = 0
                 return ScrcpyByteStreams(
                     videoInput = videoIn,
                     controlInput = controlIn,
                     controlOutput = controlOut,
-                    closeables = listOf(videoSocket, controlSocket),
+                    closeables = listOf(vSock, cSock),
                     fallbackDeviceName = host,
                 )
             } catch (t: Throwable) {
-                runCatching { videoSocket.close() }
-                runCatching { controlSocket.close() }
+                runCatching { videoSocket?.close() }
+                runCatching { controlSocket?.close() }
                 throw t
             }
         }

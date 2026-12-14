@@ -54,10 +54,20 @@ object WearDataLayerTransport {
             throw IOException(readyReply.removePrefix("ERR:").ifBlank { "Phone companion failed to start" })
         }
 
-        val lanEndpoint = parseEndpoint(readyReply)
-        if (lanEndpoint != null) {
-            onStatus("Trying Wi-Fi ${lanEndpoint.first}:${lanEndpoint.second}…")
-            val tcpStreams = tryOpenLanTcp(lanEndpoint.first, lanEndpoint.second, token, options, wmSize, startup)
+        val ready = DirectBridgeProtocol.parseReadyPayload(readyReply)
+        if (ready != null && ready.host != "127.0.0.1") {
+            onStatus("Trying Wi-Fi ${ready.host}:${ready.port}…")
+            val tcpStreams = tryOpenLanTcp(
+                host = ready.host,
+                port = ready.port,
+                token = token,
+                options = options,
+                wmSize = wmSize,
+                startup = startup,
+                tlsEnabled = ready.tlsEnabled,
+                authSecret = ready.authSecret,
+                certFingerprint = ready.certFingerprint,
+            )
             if (tcpStreams != null) {
                 onTransportSelected("Wi-Fi")
                 tcpStreams
@@ -92,7 +102,12 @@ object WearDataLayerTransport {
             )
             latch.await(6, TimeUnit.SECONDS)
             reply.get()
-        } catch (t: Throwable) {
+        } catch (e: InterruptedException) {
+        Thread.currentThread().interrupt()
+        throw e
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (t: Throwable) {
             Log.w(TAG, "Wake message failed, falling back to ChannelClient", t)
             null
         } finally {
@@ -117,6 +132,9 @@ object WearDataLayerTransport {
         options: ScrcpyOptions,
         wmSize: String?,
         startup: StartupResources,
+        tlsEnabled: Boolean = false,
+        authSecret: String? = null,
+        certFingerprint: String? = null,
     ): ScrcpyByteStreams? = try {
         ScrcpySession.openDirectTcpStreams(
             host = host,
@@ -127,7 +145,15 @@ object WearDataLayerTransport {
             connectTimeoutMs = 1_500,
             socketTimeoutMs = 4_000,
             startup = startup,
+            tlsEnabled = tlsEnabled,
+            authSecret = authSecret,
+            certFingerprint = certFingerprint,
         )
+    } catch (e: InterruptedException) {
+        Thread.currentThread().interrupt()
+        throw e
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
     } catch (t: Throwable) {
         Log.d(TAG, "Direct LAN TCP failed ($host:$port), will use Data Layer", t)
         null
@@ -191,7 +217,12 @@ object WearDataLayerTransport {
                 closeables = listOf(vCloseable, cCloseable),
                 fallbackDeviceName = "Phone (BT)",
             )
-        } catch (t: Throwable) {
+        } catch (e: InterruptedException) {
+        Thread.currentThread().interrupt()
+        throw e
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (t: Throwable) {
             videoChannel?.let { runCatching { channelClient.close(it) } }
             controlChannel?.let { runCatching { channelClient.close(it) } }
             throw t

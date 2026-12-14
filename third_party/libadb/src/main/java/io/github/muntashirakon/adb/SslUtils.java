@@ -26,15 +26,17 @@ import javax.net.ssl.X509TrustManager;
 final class SslUtils {
     private static boolean customConscrypt = false;
     private static SSLContext sslContext;
+    private static KeyPair cachedKeyPair;
 
-    public static boolean isCustomConscrypt() {
+    public static synchronized boolean isCustomConscrypt() {
         return customConscrypt;
     }
 
     @SuppressLint("TrulyRandom") // The users are already instructed to fix this issue
     @NonNull
-    public static SSLContext getSslContext(KeyPair keyPair) throws NoSuchAlgorithmException, KeyManagementException {
-        if (sslContext != null) {
+    public static synchronized SSLContext getSslContext(KeyPair keyPair) throws NoSuchAlgorithmException, KeyManagementException {
+        if (sslContext != null && cachedKeyPair == keyPair
+                && keyPair != null && !keyPair.getPrivateKey().isDestroyed()) {
             return sslContext;
         }
         try {
@@ -56,6 +58,7 @@ final class SslUtils {
         sslContext.init(new KeyManager[]{getKeyManager(keyPair)},
                 new X509TrustManager[]{new AdbTrustManager()},
                 new SecureRandom());
+        cachedKeyPair = keyPair;
         return sslContext;
     }
 

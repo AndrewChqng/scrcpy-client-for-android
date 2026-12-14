@@ -342,7 +342,15 @@ class MainActivity : ComponentActivity() {
                         onDismiss = { preConnectRequest = null },
                         onConnect = { edited ->
                             if (edited != baseline) {
-                                viewModel.updateSettings(baseline, edited)
+                                if (req.device.id.isNotEmpty()) {
+                                    viewModel.saveDevice(
+                                        req.device.copy(
+                                            mirroringSettings = com.scrcpy.remote.data.DeviceMirroringSettings.from(edited),
+                                        ),
+                                    )
+                                } else {
+                                    viewModel.updateSettings(baseline, edited)
+                                }
                             }
                             preConnectRequest = null
                             startMirroring(

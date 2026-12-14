@@ -24,6 +24,7 @@ import java.net.Socket
  */
 class CompanionWearListenerService : WearableListenerService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val activeResources = java.util.concurrent.ConcurrentHashMap.newKeySet<java.io.Closeable>()
 
     override fun onMessageReceived(messageEvent: MessageEvent) {
         if (messageEvent.path != DirectBridgeProtocol.WEAR_PATH_WAKE) return
@@ -31,7 +32,13 @@ class CompanionWearListenerService : WearableListenerService() {
         scope.launch {
             val state = ensureHostRunning()
             val payload = if (state.running) {
-                "${state.hostIp ?: "127.0.0.1"}:${state.port}".toByteArray(Charsets.UTF_8)
+                DirectBridgeProtocol.formatReadyPayload(
+                    host = state.hostIp ?: "127.0.0.1",
+                    port = state.port,
+                    tlsEnabled = state.securityEnabled,
+                    authSecret = state.authSecret,
+                    certFingerprint = state.certFingerprint,
+                ).toByteArray(Charsets.UTF_8)
             } else {
                 "ERR:${state.error ?: "Host failed to start"}".toByteArray(Charsets.UTF_8)
             }
@@ -59,9 +66,19 @@ class CompanionWearListenerService : WearableListenerService() {
 
             var tcp: Socket? = null
             try {
-                val localSocket = Socket().apply {
+                val rawSocket = Socket().apply {
                     tcpNoDelay = true
                     connect(InetSocketAddress("127.0.0.1", state.port), 3_000)
+                }
+                val localSocket: Socket = if (state.securityEnabled) {
+                    val sslFactory = com.scrcpy.remote.scrcpy.DirectBridgeTls
+                        .createClientSslContext(state.certFingerprint)
+                        .socketFactory
+                    (sslFactory.createSocket(rawSocket, "127.0.0.1", state.port, true) as javax.net.ssl.SSLSocket).apply {
+                        startHandshake()
+                    }
+                } else {
+                    rawSocket
                 }
                 tcp = localSocket
 
@@ -69,11 +86,17 @@ class CompanionWearListenerService : WearableListenerService() {
                 val channelOut = Tasks.await(channelClient.getOutputStream(channel))
                 val tcpIn = localSocket.getInputStream()
                 val tcpOut = localSocket.getOutputStream()
+                val secret = state.authSecret
+                if (!secret.isNullOrBlank()) {
+                    DirectBridgeProtocol.performAuthHandshake(tcpIn, tcpOut, secret)
+                }
 
                 val closeBoth = {
                     runCatching { localSocket.close() }
                     runCatching { channelClient.close(channel) }
                 }
+                val resourceHandle = java.io.Closeable { closeBoth() }
+                activeResources += resourceHandle
 
                 val upstream = Thread({
                     try {
@@ -91,6 +114,7 @@ class CompanionWearListenerService : WearableListenerService() {
                     copyFlushing(tcpIn, channelOut)
                 } catch (_: Throwable) {
                 } finally {
+                    activeResources.remove(resourceHandle)
                     closeBoth()
                     runCatching { upstream.join(300) }
                 }
@@ -103,6 +127,8 @@ class CompanionWearListenerService : WearableListenerService() {
     }
 
     override fun onDestroy() {
+        activeResources.forEach { runCatching { it.close() } }
+        activeResources.clear()
         scope.cancel()
         super.onDestroy()
     }

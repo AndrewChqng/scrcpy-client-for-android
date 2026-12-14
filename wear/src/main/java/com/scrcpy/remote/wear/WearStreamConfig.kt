@@ -254,6 +254,7 @@ fun WearStreamConfig.toJson(): String = streamConfigJson.encodeToString(
         turnScreenOff = turnScreenOff,
         powerOffOnClose = powerOffOnClose,
         stayAwake = stayAwake,
+        keepActive = keepActive,
         showTouches = showTouches,
         audioEnabled = audioEnabled,
         viewOnly = viewOnly,
@@ -272,7 +273,7 @@ fun WearStreamConfig.toJson(): String = streamConfigJson.encodeToString(
 fun parseWearStreamConfig(json: String): WearStreamConfig? = runCatching {
     val dto = streamConfigJson.decodeFromString(WearStreamConfigDto.serializer(), json)
     WearStreamConfig(
-        maxSize = dto.maxSize.takeIf { it == 0 || it in 240..1600 } ?: WearStreamConfig.DEFAULT_MAX_SIZE,
+        maxSize = dto.maxSize.takeIf { it == 0 || it in 240..2560 } ?: WearStreamConfig.DEFAULT_MAX_SIZE,
         bitRateKbps = dto.bitRateKbps.takeIf { it in 50..30_000 } ?: WearStreamConfig.DEFAULT_BITRATE_KBPS,
         maxFps = dto.maxFps.takeIf { it in 5..120 } ?: WearStreamConfig.DEFAULT_MAX_FPS,
         videoCodec = WearStreamConfig.CODEC_OPTIONS.firstOrNull { it.name == dto.videoCodec }
@@ -282,6 +283,7 @@ fun parseWearStreamConfig(json: String): WearStreamConfig? = runCatching {
         turnScreenOff = dto.turnScreenOff,
         powerOffOnClose = dto.powerOffOnClose,
         stayAwake = dto.stayAwake,
+        keepActive = dto.keepActive,
         showTouches = dto.showTouches,
         audioEnabled = dto.audioEnabled,
         viewOnly = dto.viewOnly,

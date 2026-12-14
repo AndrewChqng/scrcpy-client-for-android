@@ -112,7 +112,7 @@ class AdbPairingController(
                         timeoutMillis = PAIRING_TIMEOUT_MS,
                         name = "adb-pairing",
                         message = "Pairing did not finish within ${PAIRING_TIMEOUT_MS / 1000} s",
-                        dispose = { _: Boolean -> },
+                        dispose = { _ -> runCatching { manager.close() } },
                     ) { manager.pair(host, port, code) }
                     if (!paired) throw PairingRejectedException()
                     currentCoroutineContext().ensureActive()

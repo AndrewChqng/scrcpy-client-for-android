@@ -30,7 +30,12 @@ import kotlin.random.Random
 class ScrcpyTcpBridge(
     private val serverJarPath: String,
     private val port: Int = DirectBridgeProtocol.DEFAULT_PORT,
+    private val tlsEnabled: Boolean = false,
+    private val authSecret: String? = null,
+    private val authPin: String? = null,
 ) {
+    @Volatile var certFingerprint: String? = null
+        private set
     private val running = AtomicBoolean(false)
     private val activeClients = AtomicInteger(0)
     private val pending = ConcurrentHashMap<String, PendingSession>()
@@ -71,16 +76,22 @@ class ScrcpyTcpBridge(
         // A previous bridge process may have died while the phone display was resized.
         if (File(RESIZE_MARKER).exists()) resetWmSize()
         return try {
+            val identity = if (tlsEnabled) com.scrcpy.remote.scrcpy.DirectBridgeTls.generateServerIdentity() else null
+            certFingerprint = identity?.certFingerprintSha256
+            fun createServerSocket(bindPort: Int): ServerSocket {
+                val ss = if (identity != null) {
+                    identity.sslContext.serverSocketFactory.createServerSocket()
+                } else {
+                    ServerSocket()
+                }
+                ss.reuseAddress = true
+                ss.bind(java.net.InetSocketAddress(bindPort))
+                return ss
+            }
             val ss = try {
-                ServerSocket().apply {
-                    reuseAddress = true
-                    bind(java.net.InetSocketAddress(port))
-                }
+                createServerSocket(port)
             } catch (_: java.net.BindException) {
-                ServerSocket().apply {
-                    reuseAddress = true
-                    bind(java.net.InetSocketAddress(0))
-                }
+                createServerSocket(0)
             }
             serverSocket = ss
             acceptThread = Thread({
@@ -127,7 +138,25 @@ class ScrcpyTcpBridge(
         try {
             tcp.tcpNoDelay = true
             tcp.soTimeout = 15_000
-            val line = readLine(tcp.getInputStream())
+            if (tcp is javax.net.ssl.SSLSocket) {
+                tcp.startHandshake()
+            }
+            val input = tcp.getInputStream()
+            val output = tcp.getOutputStream()
+            if (!authSecret.isNullOrBlank() || !authPin.isNullOrBlank()) {
+                val authLine = readLine(input)
+                val provided = if (authLine.startsWith("AUTH ")) authLine.removePrefix("AUTH ") else ""
+                val ok = matchesConstantTime(provided, authSecret) || matchesConstantTime(provided, authPin)
+                if (!ok) {
+                    Thread.sleep(1000)
+                    writeErr(output, "Unauthorized")
+                    runCatching { tcp.close() }
+                    return
+                }
+                output.write("OK\n".toByteArray(Charsets.UTF_8))
+                output.flush()
+            }
+            val line = readLine(input)
             when (val cmd = DirectBridgeProtocol.parseLine(line)) {
                 is DirectBridgeCommand.Probe -> handleProbe(tcp)
                 is DirectBridgeCommand.Video -> handleVideo(tcp, cmd)
@@ -172,9 +201,8 @@ class ScrcpyTcpBridge(
         val resizeReleased = AtomicBoolean(false)
         val cleanupResize = {
             if (resizedPhysical && resizeReleased.compareAndSet(false, true) &&
-                activeResizedCount.decrementAndGet() <= 0
+                activeResizedCount.updateAndGet { (it - 1).coerceAtLeast(0) } == 0
             ) {
-                activeResizedCount.set(0)
                 resetWmSize()
             }
         }
@@ -203,9 +231,7 @@ class ScrcpyTcpBridge(
             val cLocal = if (options.control) connectLocalAbstract(socketName, proc) else null
             controlLocal = cLocal
 
-            if (cLocal != null) {
-                pending[cmd.token] = PendingSession(proc, vLocal, cLocal)
-            }
+            pending[cmd.token] = PendingSession(proc, vLocal, cLocal)
             videoTcp.soTimeout = 0
             videoTcp.getOutputStream().write("OK\n".toByteArray(Charsets.UTF_8))
             videoTcp.getOutputStream().flush()
@@ -356,9 +382,11 @@ class ScrcpyTcpBridge(
         val cutoff = System.currentTimeMillis() - 15_000L
         pending.entries.removeIf { (_, entry) ->
             if (entry.createdAtMs < cutoff) {
-                runCatching { entry.videoLocal.close() }
-                runCatching { entry.controlLocal?.close() }
-                runCatching { entry.process.destroy() }
+                if (entry.controlLocal != null) {
+                    runCatching { entry.videoLocal.close() }
+                    runCatching { entry.controlLocal.close() }
+                    runCatching { entry.process.destroy() }
+                }
                 true
             } else {
                 false
@@ -373,6 +401,14 @@ class ScrcpyTcpBridge(
         true
     }
 
+    private fun matchesConstantTime(provided: String, expected: String?): Boolean {
+        if (expected.isNullOrBlank() || provided.isEmpty()) return false
+        return java.security.MessageDigest.isEqual(
+            provided.toByteArray(Charsets.UTF_8),
+            expected.toByteArray(Charsets.UTF_8),
+        )
+    }
+
     private fun readLine(input: InputStream): String = DirectBridgeProtocol.readUtf8Line(input)
 
     private fun writeErr(output: OutputStream, msg: String) {
@@ -383,9 +419,14 @@ class ScrcpyTcpBridge(
 
     private companion object {
         fun newWorkerPool(): java.util.concurrent.ExecutorService =
-            java.util.concurrent.Executors.newCachedThreadPool { r ->
-                Thread(r, "scrcpy-bridge-worker").apply { isDaemon = true }
-            }
+            java.util.concurrent.ThreadPoolExecutor(
+                4,
+                32,
+                60L,
+                java.util.concurrent.TimeUnit.SECONDS,
+                java.util.concurrent.SynchronousQueue(),
+                { r -> Thread(r, "scrcpy-bridge-worker").apply { isDaemon = true } },
+            )
 
         const val RESIZE_MARKER = "/data/local/tmp/scrcpy_wm_resized"
     }

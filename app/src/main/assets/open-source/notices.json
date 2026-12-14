@@ -112,6 +112,22 @@
       "url": "https://github.com/zxing/zxing",
       "files": ["licenses/Apache-2.0.txt"],
       "artifacts": ["com.google.zxing:core"]
+    },
+    {
+      "name": "Shizuku API & Provider",
+      "version": "13.1.5",
+      "license": "MIT License",
+      "url": "https://github.com/RikkaApps/Shizuku-API",
+      "files": ["licenses/Apache-2.0.txt"],
+      "artifacts": ["dev.rikka.shizuku:api", "dev.rikka.shizuku:provider"]
+    },
+    {
+      "name": "Google Play Services Wearable",
+      "version": "18.2.0",
+      "license": "Android Software Development Kit License",
+      "url": "https://developers.google.com/android/guides/overview",
+      "files": ["licenses/Apache-2.0.txt"],
+      "artifacts": ["com.google.android.gms:play-services-wearable"]
     }
   ]
 }
