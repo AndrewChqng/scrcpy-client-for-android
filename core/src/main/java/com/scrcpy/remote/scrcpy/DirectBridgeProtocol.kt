@@ -38,7 +38,7 @@ fun DirectBridgeCommand.Video.toScrcpyOptions(scid: Int): ScrcpyOptions = Scrcpy
     scid = scid,
     video = true,
     audio = false,
-    control = control,
+    control = control && cameraFacing == null,
     maxSize = maxSize,
     videoBitRate = bitRate,
     maxFps = maxFps,

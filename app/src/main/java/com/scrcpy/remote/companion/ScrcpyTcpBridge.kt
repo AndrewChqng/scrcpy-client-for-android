@@ -42,7 +42,7 @@ class ScrcpyTcpBridge(
     private data class PendingSession(
         val process: Process,
         val videoLocal: LocalSocket,
-        val controlLocal: LocalSocket,
+        val controlLocal: LocalSocket?,
         val resizedPhysical: Boolean = false,
         val createdAtMs: Long = System.currentTimeMillis(),
     )
@@ -112,7 +112,7 @@ class ScrcpyTcpBridge(
         serverSocket = null
         pending.values.forEach { entry ->
             runCatching { entry.videoLocal.close() }
-            runCatching { entry.controlLocal.close() }
+            runCatching { entry.controlLocal?.close() }
             runCatching { entry.process.destroy() }
         }
         pending.clear()
@@ -181,8 +181,9 @@ class ScrcpyTcpBridge(
                     Thread.sleep(250)
                 }
             }
+            val options = cmd.toScrcpyOptions(scid.toLong(16).toInt())
             val serverArgs = listOf("app_process", "/", "com.genymobile.scrcpy.Server") +
-                cmd.toScrcpyOptions(scid.toLong(16).toInt()).toServerArgs()
+                options.toServerArgs()
             val pb = ProcessBuilder(serverArgs).redirectErrorStream(true)
             pb.environment()["CLASSPATH"] = serverJarPath
             val proc = pb.start()
@@ -191,7 +192,7 @@ class ScrcpyTcpBridge(
 
             val vLocal = connectLocalAbstract(socketName, proc)
             videoLocal = vLocal
-            val cLocal = connectLocalAbstract(socketName, proc)
+            val cLocal = if (options.control) connectLocalAbstract(socketName, proc) else null
             controlLocal = cLocal
 
             pending[cmd.token] = PendingSession(proc, vLocal, cLocal, resizedPhysical = resizedPhysical)
@@ -205,7 +206,7 @@ class ScrcpyTcpBridge(
                     resetWmSize()
                 }
             }
-            val session = BridgeSession(proc, listOf(videoTcp, vLocal, cLocal), cleanupResize)
+            val session = BridgeSession(proc, listOfNotNull(videoTcp, vLocal, cLocal), cleanupResize)
             activeSessions += session
             activeClients.incrementAndGet()
             try {
@@ -264,15 +265,29 @@ class ScrcpyTcpBridge(
             controlTcp.getOutputStream().write("OK\n".toByteArray(Charsets.UTF_8))
             controlTcp.getOutputStream().flush()
 
-            val session = BridgeSession(entry.process, listOf(controlTcp, entry.videoLocal, entry.controlLocal))
+            val session = BridgeSession(entry.process, listOfNotNull(controlTcp, entry.videoLocal, entry.controlLocal))
             activeSessions += session
-            pumpBidirectional(controlTcp, entry.controlLocal) {
-                session.close()
-                activeSessions.remove(session)
+            val cLocal = entry.controlLocal
+            if (cLocal != null) {
+                pumpBidirectional(controlTcp, cLocal) {
+                    session.close()
+                    activeSessions.remove(session)
+                }
+            } else {
+                // Camera / view-only session: no control socket on server, just hold TCP open until EOF.
+                try {
+                    val input = controlTcp.getInputStream()
+                    while (running.get() && isProcessAlive(entry.process) && input.read() != -1) {
+                        // Drain any unexpected bytes
+                    }
+                } finally {
+                    session.close()
+                    activeSessions.remove(session)
+                }
             }
         } catch (_: Throwable) {
             runCatching { entry.videoLocal.close() }
-            runCatching { entry.controlLocal.close() }
+            runCatching { entry.controlLocal?.close() }
             runCatching { entry.process.destroy() }
             runCatching { controlTcp.close() }
         }
@@ -341,7 +356,7 @@ class ScrcpyTcpBridge(
         pending.entries.removeIf { (_, entry) ->
             if (entry.createdAtMs < cutoff) {
                 runCatching { entry.videoLocal.close() }
-                runCatching { entry.controlLocal.close() }
+                runCatching { entry.controlLocal?.close() }
                 runCatching { entry.process.destroy() }
                 true
             } else {

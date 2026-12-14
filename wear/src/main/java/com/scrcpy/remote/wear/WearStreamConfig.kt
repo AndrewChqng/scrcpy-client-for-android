@@ -190,6 +190,7 @@ object WearMirrorDefaults {
         autoReconnect = true,
         captureOrientation = config.orientationLock.orientation,
         videoEncoder = config.videoEncoder,
+        camera = config.cameraMode.facing?.let { CameraCapture(facing = it) },
     )
 
     fun toScrcpyOptions(
@@ -197,7 +198,7 @@ object WearMirrorDefaults {
         phoneWidth: Int = 0,
         phoneHeight: Int = 0,
     ): ScrcpyOptions = toMirrorSettings(config).toOptions().copy(
-        control = !config.viewOnly,
+        control = !config.viewOnly && config.cameraMode == WearCameraMode.SCREEN,
         videoBitRate = config.bitRateKbps * 1_000,
         videoCodecOptions = config.videoCodecOptions,
         crop = config.cropMode.toCropSpec(phoneWidth, phoneHeight),
