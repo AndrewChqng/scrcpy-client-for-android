@@ -72,6 +72,14 @@ data class ProbeResponse(
     val codecs: List<ProbedCodec>,
 )
 
+data class ReadyPayload(
+    val host: String,
+    val port: Int,
+    val tlsEnabled: Boolean = false,
+    val authSecret: String? = null,
+    val certFingerprint: String? = null,
+)
+
 object DirectBridgeProtocol {
     const val DEFAULT_PORT = 27183
     const val MDNS_SERVICE_TYPE = "_scrcpy-watch._tcp."
@@ -91,6 +99,54 @@ object DirectBridgeProtocol {
             if (bytes.size() > 1024) throw IOException("Handshake line too long")
         }
         return bytes.toString(Charsets.UTF_8.name())
+    }
+
+    fun performAuthHandshake(input: InputStream, output: OutputStream, secret: String) {
+        output.write("AUTH $secret\n".toByteArray(Charsets.UTF_8))
+        output.flush()
+        val reply = readUtf8Line(input)
+        if (reply != "OK") {
+            throw IOException(reply.removePrefix("ERR ").ifBlank { "Watch Host authentication failed" })
+        }
+    }
+
+    fun formatReadyPayload(
+        host: String,
+        port: Int,
+        tlsEnabled: Boolean = false,
+        authSecret: String? = null,
+        certFingerprint: String? = null,
+    ): String = buildString {
+        append(host).append(':').append(port)
+        if (tlsEnabled) append(" tls=1")
+        if (!authSecret.isNullOrBlank()) append(" secret=").append(authSecret)
+        if (!certFingerprint.isNullOrBlank()) append(" fp=").append(certFingerprint)
+    }
+
+    fun parseReadyPayload(raw: String?): ReadyPayload? {
+        if (raw.isNullOrBlank()) return null
+        val parts = raw.trim().split(' ').filter { it.isNotEmpty() }
+        val endpoint = parts.firstOrNull() ?: return null
+        val idx = endpoint.lastIndexOf(':')
+        if (idx <= 0) return null
+        val host = endpoint.substring(0, idx).trim()
+        val port = endpoint.substring(idx + 1).trim().toIntOrNull() ?: return null
+        if (host.isEmpty() || port !in 1..65535) return null
+        var tlsEnabled = false
+        var authSecret: String? = null
+        var certFingerprint: String? = null
+        for (part in parts.drop(1)) {
+            val eq = part.indexOf('=')
+            if (eq <= 0) continue
+            val k = part.substring(0, eq)
+            val v = part.substring(eq + 1)
+            when (k) {
+                "tls" -> tlsEnabled = v == "1" || v.equals("true", ignoreCase = true)
+                "secret" -> authSecret = v.takeIf { it.isNotBlank() }
+                "fp" -> certFingerprint = v.takeIf { it.isNotBlank() }
+            }
+        }
+        return ReadyPayload(host, port, tlsEnabled, authSecret, certFingerprint)
     }
 
     fun formatProbeLine(): String = "PROBE"
@@ -267,9 +323,16 @@ object DirectBridgeProtocol {
                 "clipboard_autosync" -> clipboardAutosync = value.toBooleanStrictOrNull() ?: return null
                 "control" -> control = value.toBooleanStrictOrNull() ?: return null
                 "video_encoder" -> if (EncoderName.isUsable(value)) videoEncoder = value else return null
-                "capture_orientation" -> captureOrientation = value
+                "capture_orientation" -> {
+                    if (value !in ALLOWED_ORIENTATIONS) return null
+                    captureOrientation = value
+                }
                 "crop" -> if (CROP_REGEX.matches(value)) crop = value else return null
-                "camera_facing" -> cameraFacing = value
+                "camera_facing" -> {
+                    if (value !in ALLOWED_CAMERA_FACINGS) return null
+                    cameraFacing = value
+                }
+                else -> return null
             }
         }
         return DirectBridgeCommand.Video(
@@ -297,4 +360,10 @@ object DirectBridgeProtocol {
     private val WM_SIZE_REGEX = Regex("^(?:1:1|3:4|\\d{3,4}x\\d{3,4})$")
     private val CODEC_OPTIONS_REGEX = Regex("^[A-Za-z0-9_=.,:-]{1,256}$")
     private val CROP_REGEX = Regex("^\\d{1,5}:\\d{1,5}:\\d{1,5}:\\d{1,5}$")
+    private val ALLOWED_ORIENTATIONS = setOf(
+        "@0", "@90", "@180", "@270",
+        "flip0", "flip90", "flip180", "flip270",
+        "0", "90", "180", "270",
+    )
+    private val ALLOWED_CAMERA_FACINGS = setOf("front", "back", "external")
 }

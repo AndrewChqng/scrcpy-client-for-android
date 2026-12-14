@@ -645,9 +645,14 @@ public class AdbConnection implements Closeable {
             throws InterruptedException, IOException, AdbPairingRequiredException {
         synchronized (this) {
             // Block if a connection is pending, but not yet complete
-            long timeoutEndMillis = System.currentTimeMillis() + Objects.requireNonNull(unit).toMillis(timeout);
-            while (!mConnectionEstablished && mConnectAttempted && timeoutEndMillis - System.currentTimeMillis() > 0) {
-                wait(timeoutEndMillis - System.currentTimeMillis());
+            long timeoutNanos = Objects.requireNonNull(unit).toNanos(timeout);
+            long deadlineNanos = System.nanoTime() + timeoutNanos;
+            while (!mConnectionEstablished && mConnectAttempted) {
+                long remainingNanos = deadlineNanos - System.nanoTime();
+                if (remainingNanos <= 0) break;
+                long millis = remainingNanos / 1_000_000L;
+                int nanos = (int) (remainingNanos % 1_000_000L);
+                wait(millis, nanos);
             }
 
             if (!mConnectionEstablished) {
@@ -705,7 +710,7 @@ public class AdbConnection implements Closeable {
         // Wait for the connection thread to die
         mConnectionThread.interrupt();
         try {
-            mConnectionThread.join();
+            mConnectionThread.join(2000);
         } catch (InterruptedException ignored) {
         }
 
@@ -847,7 +852,7 @@ public class AdbConnection implements Closeable {
          */
         public AdbConnection connect() throws IOException, InterruptedException, AdbPairingRequiredException {
             AdbConnection adbConnection = build();
-            if (adbConnection.connect()) {
+            if (!adbConnection.connect()) {
                 throw new IOException("Unable to establish a new connection.");
             }
             return adbConnection;
@@ -871,7 +876,7 @@ public class AdbConnection implements Closeable {
         public AdbConnection connect(long timeout, @NonNull TimeUnit unit, boolean throwOnUnauthorised)
                 throws IOException, InterruptedException, AdbPairingRequiredException {
             AdbConnection adbConnection = build();
-            if (adbConnection.connect(timeout, unit, throwOnUnauthorised)) {
+            if (!adbConnection.connect(timeout, unit, throwOnUnauthorised)) {
                 throw new IOException("Unable to establish a new connection.");
             }
             return adbConnection;

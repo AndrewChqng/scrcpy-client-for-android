@@ -516,13 +516,18 @@ public abstract class AbsAdbConnectionManager implements Closeable {
     @Override
     public void close() throws IOException {
         try {
-            getPrivateKey().destroy();
+            PrivateKey key = getPrivateKey();
+            if (!key.isDestroyed()) {
+                key.destroy();
+            }
         } catch (DestroyFailedException | NoSuchMethodError e) {
             Log.w("AdbConnectionManager", "Could not destroy the private key", e);
         }
-        if (mAdbConnection != null) {
-            mAdbConnection.close();
-            mAdbConnection = null;
+        synchronized (mLock) {
+            if (mAdbConnection != null) {
+                mAdbConnection.close();
+                mAdbConnection = null;
+            }
         }
     }
 

@@ -32,8 +32,9 @@ Connections made through wireless debugging on Android 11 and newer are encrypte
 
 ## What the app does not do
 
+- **Watch Host (optional).** If you start Watch Host, the phone acts as a local scrcpy host over your local network or Wear OS Bluetooth Data Layer using Shizuku or Root privileges.
 - It does not collect, sell or share personal information, and it uses no advertising or analytics services.
-- It does not ask for access to this phone's camera, microphone, contacts, location or photos. It saves and opens files only where you choose, through Android's file picker.
+- Camera permission is optional and used only locally to scan ADB wireless debugging pairing QR codes; no images or video are saved or sent. It does not ask for access to this phone's microphone, contacts, location or photos. It saves and opens files only where you choose, through Android's file picker.
 - It cannot see content that the connected device protects from screen capture.
 
 ## Your choices

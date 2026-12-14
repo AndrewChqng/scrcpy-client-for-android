@@ -215,6 +215,7 @@ internal fun WearStepSliderOverlay(
     onValueChange: (Int) -> Unit,
     onDismiss: () -> Unit,
 ) {
+    if (steps.isEmpty()) return
     val nearestIndex = remember(steps, currentValue) {
         steps.indices.minByOrNull { kotlin.math.abs(steps[it] - currentValue) } ?: 0
     }

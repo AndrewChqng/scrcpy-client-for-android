@@ -100,11 +100,6 @@ val validatePublisherIdentity = tasks.register("validatePublisherIdentity") {
 fun buildConfigString(value: String): String =
     "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
 
-val abiSplitsEnabled = providers.gradleProperty("abiSplits").map {
-    it.toBooleanStrictOrNull()
-        ?: throw GradleException("abiSplits must be explicitly true or false, e.g. -PabiSplits=true.")
-}.orElse(false)
-
 android {
     namespace = "com.scrcpy.remote"
     compileSdk = androidCompileSdk

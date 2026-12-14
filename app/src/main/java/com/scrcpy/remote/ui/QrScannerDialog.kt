@@ -89,14 +89,27 @@ fun QrScannerDialog(
                     style = MaterialTheme.typography.bodySmall,
                 )
                 if (hasCameraPermission) {
+                    var cameraError by remember { mutableStateOf<String?>(null) }
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .aspectRatio(1f)
                             .clip(MaterialTheme.shapes.medium)
                             .background(Color.Black),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        CameraQrPreview(onScanned = onScanned)
+                        CameraQrPreview(
+                            onScanned = onScanned,
+                            onError = { cameraError = it },
+                        )
+                        cameraError?.let { err ->
+                            Text(
+                                text = err,
+                                color = Color.White,
+                                style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.padding(16.dp),
+                            )
+                        }
                     }
                 } else {
                     Column(
@@ -123,7 +136,10 @@ fun QrScannerDialog(
 }
 
 @Composable
-private fun CameraQrPreview(onScanned: (String) -> Unit) {
+private fun CameraQrPreview(
+    onScanned: (String) -> Unit,
+    onError: (String) -> Unit,
+) {
     val context = LocalContext.current
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
     val delivered = remember { AtomicBoolean(false) }
@@ -136,6 +152,7 @@ private fun CameraQrPreview(onScanned: (String) -> Unit) {
                     mainHandler.post { onScanned(raw) }
                 }
             },
+            onError = { msg -> mainHandler.post { onError(msg) } },
         )
     }
 
@@ -149,10 +166,12 @@ private fun CameraQrPreview(onScanned: (String) -> Unit) {
             TextureView(ctx).apply {
                 surfaceTextureListener = object : TextureView.SurfaceTextureListener {
                     override fun onSurfaceTextureAvailable(surface: SurfaceTexture, width: Int, height: Int) {
-                        controller.start(surface)
+                        controller.start(surface, this@apply, width, height)
                     }
 
-                    override fun onSurfaceTextureSizeChanged(surface: SurfaceTexture, width: Int, height: Int) = Unit
+                    override fun onSurfaceTextureSizeChanged(surface: SurfaceTexture, width: Int, height: Int) {
+                        controller.updateTransform(this@apply, width, height)
+                    }
 
                     override fun onSurfaceTextureDestroyed(surface: SurfaceTexture): Boolean {
                         controller.close()
@@ -169,6 +188,7 @@ private fun CameraQrPreview(onScanned: (String) -> Unit) {
 private class Camera2QrController(
     private val context: Context,
     private val onDecoded: (String) -> Unit,
+    private val onError: (String) -> Unit,
 ) {
     private val reader = QRCodeReader()
     private val lock = Any()
@@ -178,28 +198,47 @@ private class Camera2QrController(
     private var captureSession: CameraCaptureSession? = null
     private var imageReader: ImageReader? = null
     private var previewSurface: Surface? = null
+    private var previewSize: Size = Size(640, 480)
+    private var sensorOrientation: Int = 90
+    private var yBuffer: ByteArray = ByteArray(0)
+    private var rotatedBuffer: ByteArray = ByteArray(0)
+    private var rowBuffer: ByteArray = ByteArray(0)
     private var lastAnalyzeNs = 0L
     private var closed = false
 
     @SuppressLint("MissingPermission")
-    fun start(surfaceTexture: SurfaceTexture) {
+    fun start(surfaceTexture: SurfaceTexture, textureView: TextureView, viewWidth: Int, viewHeight: Int) {
         synchronized(lock) {
             if (closed || cameraDevice != null) return
-            val manager = context.getSystemService(CameraManager::class.java) ?: return
-            val cameraId = selectBackCamera(manager) ?: return
+            val manager = context.getSystemService(CameraManager::class.java)
+            if (manager == null) {
+                onError("Camera service unavailable")
+                return
+            }
+            val cameraId = selectBackCamera(manager)
+            if (cameraId == null) {
+                onError("No camera available")
+                return
+            }
+            val chars = runCatching { manager.getCameraCharacteristics(cameraId) }.getOrNull()
+            sensorOrientation = chars?.get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 90
+            val map = chars?.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)
+            val chosenSize = choosePreviewSize(map)
+            previewSize = chosenSize
+
             val bgThread = HandlerThread("QrScannerCamera").apply { start() }
             val bgHandler = Handler(bgThread.looper)
             thread = bgThread
             handler = bgHandler
 
-            val previewSize = Size(640, 480)
-            surfaceTexture.setDefaultBufferSize(previewSize.width, previewSize.height)
+            surfaceTexture.setDefaultBufferSize(chosenSize.width, chosenSize.height)
+            updateTransform(textureView, viewWidth, viewHeight)
             val surface = Surface(surfaceTexture)
             previewSurface = surface
 
             val imgReader = ImageReader.newInstance(
-                previewSize.width,
-                previewSize.height,
+                chosenSize.width,
+                chosenSize.height,
                 ImageFormat.YUV_420_888,
                 2,
             ).apply {
@@ -218,7 +257,7 @@ private class Camera2QrController(
             }
             imageReader = imgReader
 
-            runCatching {
+            try {
                 manager.openCamera(
                     cameraId,
                     object : CameraDevice.StateCallback() {
@@ -239,12 +278,45 @@ private class Camera2QrController(
 
                         override fun onError(camera: CameraDevice, error: Int) {
                             camera.close()
+                            onError("Camera error ($error)")
                         }
                     },
                     bgHandler,
                 )
+            } catch (t: Throwable) {
+                onError(t.message ?: "Failed to open camera")
             }
         }
+    }
+
+    fun updateTransform(textureView: TextureView, viewWidth: Int, viewHeight: Int) {
+        if (viewWidth <= 0 || viewHeight <= 0) return
+        val matrix = android.graphics.Matrix()
+        val viewRect = android.graphics.RectF(0f, 0f, viewWidth.toFloat(), viewHeight.toFloat())
+        val bufferRect = android.graphics.RectF(0f, 0f, previewSize.height.toFloat(), previewSize.width.toFloat())
+        val centerX = viewRect.centerX()
+        val centerY = viewRect.centerY()
+        bufferRect.offset(centerX - bufferRect.centerX(), centerY - bufferRect.centerY())
+        matrix.setRectToRect(viewRect, bufferRect, android.graphics.Matrix.ScaleToFit.FILL)
+        val scale = maxOf(
+            viewHeight.toFloat() / previewSize.height.toFloat(),
+            viewWidth.toFloat() / previewSize.width.toFloat(),
+        )
+        matrix.postScale(scale, scale, centerX, centerY)
+        if (sensorOrientation == 90 || sensorOrientation == 270) {
+            matrix.postRotate((sensorOrientation - 90).toFloat(), centerX, centerY)
+        }
+        textureView.post { textureView.setTransform(matrix) }
+    }
+
+    private fun choosePreviewSize(map: android.hardware.camera2.params.StreamConfigurationMap?): Size {
+        val yuvSizes = map?.getOutputSizes(ImageFormat.YUV_420_888)?.toSet().orEmpty()
+        val texSizes = map?.getOutputSizes(SurfaceTexture::class.java)?.toList().orEmpty()
+        val common = texSizes.filter { it in yuvSizes && it.width <= 1280 && it.height <= 960 }
+        val candidates = common.ifEmpty { yuvSizes.toList() }.ifEmpty { texSizes }
+        return candidates.minByOrNull {
+            kotlin.math.abs(it.width - 640) + kotlin.math.abs(it.height - 480)
+        } ?: Size(640, 480)
     }
 
     private fun createSession(
@@ -294,11 +366,14 @@ private class Camera2QrController(
         val rowStride = plane.rowStride
         val width = image.width
         val height = image.height
-        val yBytes = ByteArray(width * height)
+        val needed = width * height
+        if (yBuffer.size != needed) yBuffer = ByteArray(needed)
+        val yBytes = yBuffer
         if (rowStride == width) {
-            buffer.get(yBytes, 0, width * height)
+            buffer.get(yBytes, 0, needed)
         } else {
-            val row = ByteArray(rowStride)
+            if (rowBuffer.size < rowStride) rowBuffer = ByteArray(rowStride)
+            val row = rowBuffer
             for (y in 0 until height) {
                 buffer.position(y * rowStride)
                 val remaining = minOf(rowStride, buffer.remaining())
@@ -325,7 +400,8 @@ private class Camera2QrController(
     }
 
     private fun rotate90(src: ByteArray, width: Int, height: Int): ByteArray {
-        val dst = ByteArray(src.size)
+        if (rotatedBuffer.size != src.size) rotatedBuffer = ByteArray(src.size)
+        val dst = rotatedBuffer
         for (y in 0 until height) {
             val rowOffset = y * width
             val dstCol = height - 1 - y

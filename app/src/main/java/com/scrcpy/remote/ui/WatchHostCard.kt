@@ -51,14 +51,34 @@ fun WatchHostCard(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val backend = remember(context) { PrivilegeBackend(context.applicationContext) }
     val hostState by CompanionHostService.state.collectAsState()
-    var status by remember { mutableStateOf(backend.probeStatus()) }
+    var status by remember {
+        mutableStateOf(
+            com.scrcpy.remote.companion.PrivilegeStatus(
+                shizukuRunning = false,
+                shizukuGranted = false,
+                rootAvailable = false,
+            ),
+        )
+    }
     var selectedMode by rememberSaveable { mutableStateOf(HostMode.AUTO) }
     var expanded by rememberSaveable { mutableStateOf(false) }
+    val prefs = remember(context) {
+        context.applicationContext.getSharedPreferences("watch_host_prefs", android.content.Context.MODE_PRIVATE)
+    }
+    var securityEnabled by rememberSaveable {
+        mutableStateOf(prefs.getBoolean("watch_host_security_enabled", true))
+    }
+
+    androidx.compose.runtime.LaunchedEffect(backend) {
+        status = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            backend.probeStatus()
+        }
+    }
 
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) {
-        CompanionHostService.start(context, selectedMode)
+        CompanionHostService.start(context, selectedMode, securityEnabled = securityEnabled)
     }
 
     DisposableEffect(backend) {
@@ -80,7 +100,7 @@ fun WatchHostCard(modifier: Modifier = Modifier) {
         ) {
             notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         } else {
-            CompanionHostService.start(context, selectedMode)
+            CompanionHostService.start(context, selectedMode, securityEnabled = securityEnabled)
         }
     }
 
@@ -109,7 +129,6 @@ fun WatchHostCard(modifier: Modifier = Modifier) {
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable {
-                        status = backend.probeStatus()
                         expanded = !expanded
                     }
                     .padding(horizontal = 16.dp, vertical = 12.dp),
@@ -200,6 +219,46 @@ fun WatchHostCard(modifier: Modifier = Modifier) {
                         OutlinedButton(onClick = { status = backend.probeStatus() }) {
                             Text("Refresh")
                         }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                text = "Require Auth & TLS",
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                            Text(
+                                text = if (securityEnabled) {
+                                    "Encrypted LAN + Data Layer auto-auth"
+                                } else {
+                                    "Open LAN (no auth or encryption)"
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (securityEnabled) {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                } else {
+                                    MaterialTheme.colorScheme.error
+                                },
+                            )
+                        }
+                        androidx.compose.material3.Switch(
+                            checked = securityEnabled,
+                            enabled = !hostState.running && !hostState.starting,
+                            onCheckedChange = { checked ->
+                                securityEnabled = checked
+                                prefs.edit().putBoolean("watch_host_security_enabled", checked).apply()
+                            },
+                        )
+                    }
+                    if (hostState.running && hostState.securityEnabled && hostState.pin != null) {
+                        Text(
+                            text = "LAN PIN: ${hostState.pin}",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
                     }
                     if (hostState.running) {
                         Spacer(Modifier.height(2.dp))

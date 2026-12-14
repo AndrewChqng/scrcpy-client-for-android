@@ -38,6 +38,7 @@ data class PrivilegeStatus(
 data class StartedBridge(
     val backend: ActiveBackend,
     val port: Int,
+    val certFingerprint: String? = null,
 )
 
 class PrivilegeBackend(private val context: Context) {
@@ -54,11 +55,17 @@ class PrivilegeBackend(private val context: Context) {
         val pathDirs = System.getenv("PATH")?.split(':').orEmpty()
         val suCandidates = listOf("/system/bin/su", "/system/xbin/su", "/sbin/su", "/su/bin/su") +
             pathDirs.map { "$it/su" }
-        val rootAvailable = suCandidates.any { File(it).exists() }
+        val rootAvailable = suCandidates.any { File(it).let { f -> f.exists() && f.canExecute() } }
         return PrivilegeStatus(shizukuRunning, shizukuGranted, rootAvailable)
     }
 
-    suspend fun start(mode: HostMode, port: Int): StartedBridge {
+    suspend fun start(
+        mode: HostMode,
+        port: Int,
+        tlsEnabled: Boolean = false,
+        authSecret: String? = null,
+        authPin: String? = null,
+    ): StartedBridge {
         val status = probeStatus()
         val order = when (mode) {
             HostMode.SHIZUKU -> listOf(ActiveBackend.SHIZUKU)
@@ -82,11 +89,10 @@ class PrivilegeBackend(private val context: Context) {
         var lastError: Throwable? = null
         for (backend in order) {
             try {
-                val boundPort = when (backend) {
-                    ActiveBackend.SHIZUKU -> startViaShizuku(cachedJar, port)
-                    ActiveBackend.ROOT -> startViaRoot(cachedJar, port)
+                return when (backend) {
+                    ActiveBackend.SHIZUKU -> startViaShizuku(cachedJar, port, tlsEnabled, authSecret, authPin)
+                    ActiveBackend.ROOT -> startViaRoot(cachedJar, port, tlsEnabled, authSecret, authPin)
                 }
-                return StartedBridge(backend, boundPort)
             } catch (t: Throwable) {
                 Log.w(TAG, "Backend $backend failed", t)
                 lastError = t
@@ -122,15 +128,33 @@ class PrivilegeBackend(private val context: Context) {
     private fun stageAssetJar(): File {
         val server = ScrcpyServerVersion.DEFAULT
         val outFile = File(context.cacheDir, "${server.assetName}.jar")
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
         context.assets.open(server.assetName).use { input ->
             outFile.outputStream().use { output ->
-                input.copyTo(output)
+                val buf = ByteArray(8192)
+                while (true) {
+                    val read = input.read(buf)
+                    if (read <= 0) break
+                    digest.update(buf, 0, read)
+                    output.write(buf, 0, read)
+                }
             }
+        }
+        val actual = digest.digest().joinToString("") { "%02x".format(it) }
+        if (!actual.equals(server.sha256, ignoreCase = true)) {
+            outFile.delete()
+            throw IOException("Bundled scrcpy-server SHA-256 mismatch")
         }
         return outFile
     }
 
-    private suspend fun startViaShizuku(cachedJar: File, port: Int): Int {
+    private suspend fun startViaShizuku(
+        cachedJar: File,
+        port: Int,
+        tlsEnabled: Boolean,
+        authSecret: String?,
+        authPin: String?,
+    ): StartedBridge {
         if (!Shizuku.pingBinder()) throw IOException("Shizuku service is not running")
         if (Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED) {
             throw IOException("Shizuku permission is not granted")
@@ -164,54 +188,100 @@ class PrivilegeBackend(private val context: Context) {
         shizukuService = bridge
 
         val pfd = ParcelFileDescriptor.open(cachedJar, ParcelFileDescriptor.MODE_READ_ONLY)
-        val staged = pfd.use { bridge.stageServerJar(it, REMOTE_SERVER_JAR) }
+        val staged = pfd.use { bridge.stageServerJar(it) }
         if (!staged) throw IOException("Shizuku failed to stage scrcpy-server jar")
-        val boundPort = bridge.startBridge(REMOTE_SERVER_JAR, port)
+        val boundPort = bridge.startBridge(port, tlsEnabled, authSecret, authPin)
         if (boundPort <= 0) {
             throw IOException("Shizuku bridge failed to bind port $port")
         }
-        return boundPort
+        return StartedBridge(ActiveBackend.SHIZUKU, boundPort, bridge.certFingerprint?.takeIf { it.isNotBlank() })
     }
 
-    private fun startViaRoot(cachedJar: File, port: Int): Int {
+    private suspend fun startViaRoot(
+        cachedJar: File,
+        port: Int,
+        tlsEnabled: Boolean,
+        authSecret: String?,
+        authPin: String?,
+    ): StartedBridge {
         val apkPath = context.applicationInfo.sourceDir
-        val cmd = buildString {
-            append("cp ").append(ScrcpyOptions.shellQuote(cachedJar.absolutePath)).append(' ').append(REMOTE_SERVER_JAR)
-            append(" && chmod 644 ").append(REMOTE_SERVER_JAR)
-            append(" && CLASSPATH=").append(ScrcpyOptions.shellQuote(apkPath))
-            append(" exec app_process / com.scrcpy.remote.companion.RootBridgeMain ")
-            append(REMOTE_SERVER_JAR).append(' ').append(port)
+        val remoteJar = ScrcpyServerVersion.DEFAULT.remotePath
+        val stageCmd = "cp ${ScrcpyOptions.shellQuote(cachedJar.absolutePath)} $remoteJar && chmod 644 $remoteJar"
+        val stageProc = ProcessBuilder("su", "-c", stageCmd).redirectErrorStream(true).start()
+        if (!stageProc.waitFor(5, java.util.concurrent.TimeUnit.SECONDS) || stageProc.exitValue() != 0) {
+            runCatching { stageProc.destroy() }
+            throw IOException("Root failed to stage scrcpy-server jar")
         }
-        val proc = ProcessBuilder("su", "-c", cmd)
-            .redirectErrorStream(true)
-            .start()
+
+        val launchCmd = buildString {
+            append("CLASSPATH=").append(ScrcpyOptions.shellQuote(apkPath))
+            append(" exec app_process / com.scrcpy.remote.companion.RootBridgeMain ")
+            append(remoteJar).append(' ').append(port)
+        }
+        return try {
+            launchRootBridgeProcess(listOf("su", "2000", "-c", launchCmd), port, tlsEnabled, authSecret, authPin)
+        } catch (_: Throwable) {
+            stop()
+            launchRootBridgeProcess(listOf("su", "-c", launchCmd), port, tlsEnabled, authSecret, authPin)
+        }
+    }
+
+    private suspend fun launchRootBridgeProcess(
+        command: List<String>,
+        port: Int,
+        tlsEnabled: Boolean,
+        authSecret: String?,
+        authPin: String?,
+    ): StartedBridge {
+        val pb = ProcessBuilder(command).redirectErrorStream(true)
+        pb.environment()["SCRCPY_TLS"] = if (tlsEnabled) "1" else "0"
+        if (!authSecret.isNullOrBlank()) pb.environment()["SCRCPY_AUTH_SECRET"] = authSecret
+        if (!authPin.isNullOrBlank()) pb.environment()["SCRCPY_AUTH_PIN"] = authPin
+        val proc = pb.start()
         rootProcess = proc
 
-        val reader = proc.inputStream.bufferedReader()
-        val deadline = System.currentTimeMillis() + 10_000L
+        val ready = CompletableDeferred<StartedBridge>()
         val output = StringBuilder()
-        while (System.currentTimeMillis() < deadline) {
-            val line = reader.readLine() ?: break
-            output.appendLine(line)
-            val trimmed = line.trim()
-            if (trimmed.startsWith("SCRCPY_BRIDGE_READY:")) {
-                val boundPort = trimmed.substringAfter(':').toIntOrNull() ?: port
-                Thread({
-                    runCatching { while (reader.readLine() != null) {} }
-                }, "root-bridge-drain").apply {
-                    isDaemon = true
-                    start()
+        val readerThread = Thread({
+            try {
+                val reader = proc.inputStream.bufferedReader()
+                while (true) {
+                    val line = reader.readLine() ?: break
+                    synchronized(output) { output.appendLine(line) }
+                    val trimmed = line.trim()
+                    if (trimmed.startsWith("SCRCPY_BRIDGE_READY:")) {
+                        val parts = trimmed.removePrefix("SCRCPY_BRIDGE_READY:").split(':')
+                        val boundPort = parts.getOrNull(0)?.toIntOrNull() ?: port
+                        val fp = parts.getOrNull(1)?.takeIf { it.isNotBlank() }
+                        ready.complete(StartedBridge(ActiveBackend.ROOT, boundPort, fp))
+                        while (reader.readLine() != null) {}
+                        return@Thread
+                    }
+                    if (line.contains("SCRCPY_BRIDGE_FAILED")) break
                 }
-                return boundPort
+                if (!ready.isCompleted) {
+                    val msg = synchronized(output) { output.toString().trim() }
+                    ready.completeExceptionally(IOException(msg.ifEmpty { "Root bridge failed to start" }))
+                }
+            } catch (t: Throwable) {
+                if (!ready.isCompleted) ready.completeExceptionally(t)
             }
-            if (line.contains("SCRCPY_BRIDGE_FAILED")) break
+        }, "root-bridge-reader").apply {
+            isDaemon = true
+            start()
         }
-        throw IOException(output.toString().trim().ifEmpty { "Root bridge failed to start" })
+
+        return try {
+            withTimeout(10_000L) { ready.await() }
+        } catch (t: Throwable) {
+            runCatching { proc.destroy() }
+            readerThread.interrupt()
+            throw t
+        }
     }
 
 
     companion object {
         private const val TAG = "PrivilegeBackend"
-        private const val REMOTE_SERVER_JAR = "/data/local/tmp/scrcpy-watch-server-v5.1.jar"
     }
 }

@@ -47,7 +47,7 @@ jobs:
       - name: Unit tests, lint, and installable APKs
         run: >-
           ./gradlew :core:testDebugUnitTest :app:testDebugUnitTest :wear:testDebugUnitTest :libadb:testDebugUnitTest
-          :app:lintDebug :app:lintLocalRelease
+          :app:lintDebug :app:lintLocalRelease :core:lintDebug :wear:lintDebug :libadb:lintDebug
           :app:assembleDebug :app:assembleLocalRelease :wear:assembleLocalRelease
           :app:assembleDebugAndroidTest :app:packageLocalReleaseApks :wear:packageLocalReleaseApks
           --no-daemon

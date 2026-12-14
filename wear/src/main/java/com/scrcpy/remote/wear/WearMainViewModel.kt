@@ -67,7 +67,7 @@ class WearMainViewModel(application: Application) : AndroidViewModel(application
     fun cycleResolution() = updateStreamConfig { it.nextResolution() }
 
     fun setResolution(maxSize: Int) = updateStreamConfig {
-        it.copy(maxSize = if (maxSize == 0) 0 else maxSize.coerceIn(240, 1600))
+        it.copy(maxSize = if (maxSize == 0) 0 else maxSize.coerceIn(240, 2560))
     }
 
     fun cycleBitrate() = updateStreamConfig { it.nextBitrate() }
@@ -151,7 +151,9 @@ class WearMainViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun deleteDevice(id: String) {
-        repository.deleteDevice(id)
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            repository.deleteDevice(id)
+        }
     }
 
     fun pairDevice(host: String, port: Int, code: String) {
