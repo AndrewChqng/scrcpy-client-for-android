@@ -6,6 +6,7 @@ import com.scrcpy.remote.scrcpy.ScrcpyDeepLinks
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
 import androidx.compose.foundation.background
@@ -99,6 +100,14 @@ class WearMainActivity : ComponentActivity() {
         setContent {
             MaterialTheme {
                 var screen by remember { mutableStateOf<WearScreen>(WearScreen.Home) }
+                BackHandler(enabled = screen != WearScreen.Home) {
+                    when (screen) {
+                        is WearScreen.DeviceCheck -> viewModel.clearProbe()
+                        is WearScreen.PairDevice -> viewModel.resetPairingState()
+                        else -> Unit
+                    }
+                    screen = WearScreen.Home
+                }
                 val savedDevices by viewModel.savedDevices.collectAsState()
                 val discovered by viewModel.discoveredServices.collectAsState()
                 val pairedPhone by viewModel.pairedPhone.collectAsState()

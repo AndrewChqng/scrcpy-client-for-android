@@ -8,6 +8,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -105,6 +106,7 @@ internal fun WearStreamSettingsScreen(
 ) {
     val listState = rememberScalingLazyListState()
     var sliderTarget by remember { mutableStateOf<SliderTarget?>(null) }
+    BackHandler(enabled = sliderTarget != null) { sliderTarget = null }
     val maxPhoneDim = probeResult?.let { maxOf(it.phoneWidth, it.phoneHeight) }?.takeIf { it >= 640 }
     val resOptions = remember(maxPhoneDim) {
         if (maxPhoneDim == null) WearStreamConfig.RESOLUTION_OPTIONS
