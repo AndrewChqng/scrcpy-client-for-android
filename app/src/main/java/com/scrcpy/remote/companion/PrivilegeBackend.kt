@@ -42,10 +42,11 @@ data class StartedBridge(
 )
 
 class PrivilegeBackend(private val context: Context) {
-    private var rootProcess: Process? = null
-    private var shizukuService: IScrcpyBridge? = null
-    private var shizukuConnection: ServiceConnection? = null
-    private var shizukuArgs: Shizuku.UserServiceArgs? = null
+    private val stateLock = Any()
+    @Volatile private var rootProcess: Process? = null
+    @Volatile private var shizukuService: IScrcpyBridge? = null
+    @Volatile private var shizukuConnection: ServiceConnection? = null
+    @Volatile private var shizukuArgs: Shizuku.UserServiceArgs? = null
 
     fun probeStatus(): PrivilegeStatus {
         val shizukuRunning = runCatching { Shizuku.pingBinder() }.getOrDefault(false)
@@ -234,11 +235,15 @@ class PrivilegeBackend(private val context: Context) {
         authPin: String?,
     ): StartedBridge {
         val pb = ProcessBuilder(command).redirectErrorStream(true)
-        pb.environment()["SCRCPY_TLS"] = if (tlsEnabled) "1" else "0"
-        if (!authSecret.isNullOrBlank()) pb.environment()["SCRCPY_AUTH_SECRET"] = authSecret
-        if (!authPin.isNullOrBlank()) pb.environment()["SCRCPY_AUTH_PIN"] = authPin
         val proc = pb.start()
-        rootProcess = proc
+        synchronized(stateLock) { rootProcess = proc }
+        val configLine = buildString {
+            append("tls=").append(if (tlsEnabled) "1" else "0")
+            if (!authSecret.isNullOrBlank()) append(" secret=").append(authSecret)
+            if (!authPin.isNullOrBlank()) append(" pin=").append(authPin)
+        }
+        proc.outputStream.write((configLine + "\n").toByteArray(Charsets.UTF_8))
+        proc.outputStream.flush()
 
         val ready = CompletableDeferred<StartedBridge>()
         val output = StringBuilder()
@@ -280,6 +285,13 @@ class PrivilegeBackend(private val context: Context) {
         }
     }
 
+
+    fun resetDisplaySize(): Boolean {
+        return runCatching {
+            val proc = ProcessBuilder("su", "-c", "wm size reset").redirectErrorStream(true).start()
+            proc.waitFor(3, java.util.concurrent.TimeUnit.SECONDS) && proc.exitValue() == 0
+        }.getOrDefault(false)
+    }
 
     companion object {
         private const val TAG = "PrivilegeBackend"

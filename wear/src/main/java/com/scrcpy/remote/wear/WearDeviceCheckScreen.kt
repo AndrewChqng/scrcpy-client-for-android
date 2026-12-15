@@ -9,6 +9,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
 import androidx.compose.foundation.background
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -129,22 +130,37 @@ internal fun WearDeviceCheckScreen(
         }
 
         is WearProbeState.Failed -> {
+            var showDetails by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
             Column(
-                modifier = Modifier.fillMaxSize().background(Color.Black).padding(20.dp),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black)
+                    .padding(16.dp)
+                    .verticalScroll(androidx.compose.foundation.rememberScrollState()),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
                 Text(
-                    text = probeState.message,
+                    text = if (showDetails && !probeState.details.isNullOrBlank()) {
+                        "${probeState.message}\n\n${probeState.details}"
+                    } else {
+                        probeState.message
+                    },
                     style = MaterialTheme.typography.caption2,
                     color = Color(0xFFE57373),
-                    textAlign = TextAlign.Center,
-                    maxLines = 4,
-                    overflow = TextOverflow.Ellipsis,
+                    textAlign = if (showDetails) TextAlign.Start else TextAlign.Center,
+                    maxLines = if (showDetails) Int.MAX_VALUE else 4,
+                    overflow = if (showDetails) TextOverflow.Clip else TextOverflow.Ellipsis,
                 )
                 Spacer(Modifier.height(10.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     CompactChip(onClick = onRetry, label = { Text(stringResource(R.string.retry_action)) })
+                    if (!probeState.details.isNullOrBlank()) {
+                        CompactChip(
+                            onClick = { showDetails = !showDetails },
+                            label = { Text(if (showDetails) "Less" else "Details") },
+                        )
+                    }
                     CompactChip(onClick = onBack, label = { Text(stringResource(R.string.back_action)) })
                 }
             }

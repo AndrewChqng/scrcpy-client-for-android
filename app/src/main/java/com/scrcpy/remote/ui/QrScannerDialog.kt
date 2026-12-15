@@ -10,6 +10,7 @@ import android.hardware.camera2.CameraCaptureSession
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraDevice
 import android.hardware.camera2.CameraManager
+import android.hardware.camera2.CaptureRequest
 import android.media.Image
 import android.media.ImageReader
 import android.os.Handler
@@ -143,16 +144,18 @@ private fun CameraQrPreview(
     val context = LocalContext.current
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
     val delivered = remember { AtomicBoolean(false) }
+    val currentOnScanned by androidx.compose.runtime.rememberUpdatedState(onScanned)
+    val currentOnError by androidx.compose.runtime.rememberUpdatedState(onError)
 
     val controller = remember {
         Camera2QrController(
             context = context.applicationContext,
             onDecoded = { raw ->
                 if (delivered.compareAndSet(false, true)) {
-                    mainHandler.post { onScanned(raw) }
+                    mainHandler.post { currentOnScanned(raw) }
                 }
             },
-            onError = { msg -> mainHandler.post { onError(msg) } },
+            onError = { msg -> mainHandler.post { currentOnError(msg) } },
         )
     }
 
@@ -303,8 +306,19 @@ private class Camera2QrController(
             viewWidth.toFloat() / previewSize.width.toFloat(),
         )
         matrix.postScale(scale, scale, centerX, centerY)
-        if (sensorOrientation == 90 || sensorOrientation == 270) {
-            matrix.postRotate((sensorOrientation - 90).toFloat(), centerX, centerY)
+        val displayRotation = textureView.display?.rotation ?: android.view.Surface.ROTATION_0
+        val rotationDegrees = when (displayRotation) {
+            android.view.Surface.ROTATION_90 -> 270f
+            android.view.Surface.ROTATION_180 -> 180f
+            android.view.Surface.ROTATION_270 -> 90f
+            else -> if (sensorOrientation == 90 || sensorOrientation == 270) {
+                (sensorOrientation - 90).toFloat()
+            } else {
+                0f
+            }
+        }
+        if (rotationDegrees != 0f) {
+            matrix.postRotate(rotationDegrees, centerX, centerY)
         }
         textureView.post { textureView.setTransform(matrix) }
     }
@@ -340,12 +354,18 @@ private class Camera2QrController(
                             val request = camera.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW).apply {
                                 addTarget(preview)
                                 addTarget(analysis)
+                                set(
+                                    CaptureRequest.CONTROL_AF_MODE,
+                                    CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE,
+                                )
                             }.build()
                             session.setRepeatingRequest(request, null, bgHandler)
                         }
                     }
 
-                    override fun onConfigureFailed(session: CameraCaptureSession) = Unit
+                    override fun onConfigureFailed(session: CameraCaptureSession) {
+                        onError("Failed to configure camera session")
+                    }
                 },
                 bgHandler,
             )

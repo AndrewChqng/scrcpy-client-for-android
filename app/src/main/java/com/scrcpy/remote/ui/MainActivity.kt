@@ -341,16 +341,12 @@ class MainActivity : ComponentActivity() {
                         initialSettings = baseline,
                         onDismiss = { preConnectRequest = null },
                         onConnect = { edited ->
-                            if (edited != baseline) {
-                                if (req.device.id.isNotEmpty()) {
-                                    viewModel.saveDevice(
-                                        req.device.copy(
-                                            mirroringSettings = com.scrcpy.remote.data.DeviceMirroringSettings.from(edited),
-                                        ),
-                                    )
-                                } else {
-                                    viewModel.updateSettings(baseline, edited)
-                                }
+                            if (edited != baseline && req.device.id.isNotEmpty()) {
+                                viewModel.saveDevice(
+                                    req.device.copy(
+                                        mirroringSettings = com.scrcpy.remote.data.DeviceMirroringSettings.from(edited),
+                                    ),
+                                )
                             }
                             preConnectRequest = null
                             startMirroring(
@@ -503,7 +499,7 @@ class MainActivity : ComponentActivity() {
             // reappears when this session ends and can start the obsolete destination.
             pendingLink = null
             invalidLink = false
-            openPreConnect(saved.host, saved.port, saved.id, saved.name, carryShare = false)
+            startMirroring(saved.host, saved.port, saved.id, carryShare = false)
             return
         }
         // The saved device is gone — deleted, or lost with the app's data — but the shortcut

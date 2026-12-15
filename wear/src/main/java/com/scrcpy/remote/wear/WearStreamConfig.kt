@@ -156,7 +156,7 @@ data class WearStreamConfig(
             kbps < 1000 -> "$kbps kbps"
             kbps % 1000 == 0 -> "${kbps / 1000} Mbps"
             kbps % 100 == 0 -> "${kbps / 1000}.${(kbps % 1000) / 100} Mbps"
-            else -> String.format("%.2f Mbps", kbps / 1000f)
+            else -> String.format(java.util.Locale.US, "%.2f Mbps", kbps / 1000f)
         }
 
         private fun cycleNext(options: List<Int>, current: Int): Int {

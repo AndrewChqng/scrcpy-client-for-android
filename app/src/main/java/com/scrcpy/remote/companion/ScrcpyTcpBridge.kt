@@ -43,6 +43,8 @@ class ScrcpyTcpBridge(
     @Volatile private var serverSocket: ServerSocket? = null
     @Volatile private var acceptThread: Thread? = null
     @Volatile private var workers = newWorkerPool()
+    private val failedAuthCount = AtomicInteger(0)
+    private val authLockoutUntilMs = java.util.concurrent.atomic.AtomicLong(0L)
 
     private data class PendingSession(
         val process: Process,
@@ -98,7 +100,11 @@ class ScrcpyTcpBridge(
                 while (running.get() && !ss.isClosed) {
                     try {
                         val client = ss.accept()
-                        workers.execute { handleClient(client) }
+                        try {
+                            workers.execute { handleClient(client) }
+                        } catch (_: java.util.concurrent.RejectedExecutionException) {
+                            runCatching { client.close() }
+                        }
                     } catch (_: IOException) {
                         if (!running.get()) break
                     }
@@ -144,15 +150,25 @@ class ScrcpyTcpBridge(
             val input = tcp.getInputStream()
             val output = tcp.getOutputStream()
             if (!authSecret.isNullOrBlank() || !authPin.isNullOrBlank()) {
+                val now = System.currentTimeMillis()
+                if (now < authLockoutUntilMs.get()) {
+                    writeErr(output, "Too many attempts")
+                    runCatching { tcp.close() }
+                    return
+                }
                 val authLine = readLine(input)
                 val provided = if (authLine.startsWith("AUTH ")) authLine.removePrefix("AUTH ") else ""
                 val ok = matchesConstantTime(provided, authSecret) || matchesConstantTime(provided, authPin)
                 if (!ok) {
-                    Thread.sleep(1000)
+                    val count = failedAuthCount.incrementAndGet()
+                    val backoffMs = minOf(30_000L, 1_000L shl minOf(count - 1, 5))
+                    authLockoutUntilMs.set(System.currentTimeMillis() + backoffMs)
                     writeErr(output, "Unauthorized")
                     runCatching { tcp.close() }
                     return
                 }
+                failedAuthCount.set(0)
+                authLockoutUntilMs.set(0L)
                 output.write("OK\n".toByteArray(Charsets.UTF_8))
                 output.flush()
             }

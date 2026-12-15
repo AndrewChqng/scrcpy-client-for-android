@@ -5,11 +5,13 @@
         <exclude domain="sharedpref" path="scrcpy_remote.xml" />
         <exclude domain="sharedpref" path="shortcut_trust.xml" />
         <exclude domain="sharedpref" path="precision_pad.xml" />
+        <exclude domain="sharedpref" path="watch_host_prefs.xml" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="file" path="adb/" />
         <exclude domain="sharedpref" path="scrcpy_remote.xml" />
         <exclude domain="sharedpref" path="shortcut_trust.xml" />
         <exclude domain="sharedpref" path="precision_pad.xml" />
+        <exclude domain="sharedpref" path="watch_host_prefs.xml" />
     </device-transfer>
 </data-extraction-rules>

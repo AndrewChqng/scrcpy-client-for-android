@@ -5,6 +5,7 @@ import com.google.android.gms.tasks.Tasks
 import com.google.android.gms.wearable.Wearable
 import com.scrcpy.remote.adb.AdbDeviceConnection
 import com.scrcpy.remote.scrcpy.DirectBridgeProtocol
+import com.scrcpy.remote.scrcpy.DirectBridgeTls
 import android.util.Log
 import com.scrcpy.remote.scrcpy.DeviceEncoder
 import com.scrcpy.remote.scrcpy.DisplayResize
@@ -13,6 +14,8 @@ import com.scrcpy.remote.scrcpy.ProbeResponse
 import com.scrcpy.remote.scrcpy.ScrcpyCodecs
 import com.scrcpy.remote.scrcpy.VideoCodec
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.net.InetSocketAddress
@@ -59,7 +62,7 @@ object WearDeviceProber {
         }
     }
 
-    private fun probeDataLayer(
+    private suspend fun probeDataLayer(
         context: Context,
         request: WearConnectRequest,
         onStatus: (String) -> Unit,
@@ -71,19 +74,26 @@ object WearDeviceProber {
             throw IOException(reply.removePrefix("ERR:").ifBlank { "Phone companion failed to start" })
         }
 
-        val lan = WearDataLayerTransport.parseEndpoint(reply)
-        if (lan != null) {
-            onStatus("Checking Wi-Fi ${lan.first}:${lan.second}…")
+        val ready = DirectBridgeProtocol.parseReadyPayload(reply)
+        if (ready != null) {
+            onStatus("Checking Wi-Fi ${ready.host}:${ready.port}…")
             val tcpProbe = runCatching {
-                probeTcpSocket(lan.first, lan.second, connectTimeoutMs = 1_500)
+                probeTcpSocket(
+                    host = ready.host,
+                    port = ready.port,
+                    connectTimeoutMs = 1_500,
+                    tlsEnabled = ready.tlsEnabled,
+                    authSecret = ready.authSecret,
+                    certFingerprint = ready.certFingerprint,
+                )
             }.getOrNull()
             if (tcpProbe != null) {
                 return buildResult(
                     response = tcpProbe,
                     fallbackName = request.deviceName,
                     transportLabel = "Wi-Fi",
-                    resolvedLanHost = lan.first,
-                    resolvedLanPort = lan.second,
+                    resolvedLanHost = ready.host,
+                    resolvedLanPort = ready.port,
                 )
             }
         }
@@ -109,7 +119,7 @@ object WearDeviceProber {
         }
     }
 
-    private fun probeDirectTcp(
+    private suspend fun probeDirectTcp(
         host: String,
         port: Int,
         transportLabel: String,
@@ -120,17 +130,43 @@ object WearDeviceProber {
         return buildResult(response, host, transportLabel, host, port)
     }
 
-    private fun probeTcpSocket(host: String, port: Int, connectTimeoutMs: Int): ProbeResponse {
-        Socket().use { socket ->
-            socket.tcpNoDelay = true
-            socket.soTimeout = 4_000
-            socket.connect(InetSocketAddress(host, port), connectTimeoutMs)
-            val out = socket.getOutputStream()
-            out.write((DirectBridgeProtocol.formatProbeLine() + "\n").toByteArray(Charsets.UTF_8))
-            out.flush()
-            val line = DirectBridgeProtocol.readUtf8Line(socket.getInputStream())
-            return DirectBridgeProtocol.parseProbeResponse(line)
-                ?: throw IOException(line.removePrefix("ERR ").ifBlank { "Device probe failed" })
+    private suspend fun probeTcpSocket(
+        host: String,
+        port: Int,
+        connectTimeoutMs: Int,
+        tlsEnabled: Boolean = false,
+        authSecret: String? = null,
+        certFingerprint: String? = null,
+    ): ProbeResponse {
+        val socket = if (tlsEnabled) {
+            DirectBridgeTls.createClientSslContext(certFingerprint).socketFactory.createSocket()
+        } else {
+            Socket()
+        }
+        val cancelHandle = currentCoroutineContext()[Job]?.invokeOnCompletion {
+            runCatching { socket.close() }
+        }
+        try {
+            socket.use { s ->
+                s.tcpNoDelay = true
+                s.soTimeout = 4_000
+                s.connect(InetSocketAddress(host, port), connectTimeoutMs)
+                if (s is javax.net.ssl.SSLSocket) {
+                    s.startHandshake()
+                }
+                val out = s.getOutputStream()
+                val input = s.getInputStream()
+                if (!authSecret.isNullOrBlank()) {
+                    DirectBridgeProtocol.performAuthHandshake(input, out, authSecret)
+                }
+                out.write((DirectBridgeProtocol.formatProbeLine() + "\n").toByteArray(Charsets.UTF_8))
+                out.flush()
+                val line = DirectBridgeProtocol.readUtf8Line(input)
+                return DirectBridgeProtocol.parseProbeResponse(line)
+                    ?: throw IOException(line.removePrefix("ERR ").ifBlank { "Device probe failed" })
+            }
+        } finally {
+            cancelHandle?.dispose()
         }
     }
 

@@ -722,6 +722,9 @@ class ScrcpySession private constructor(
             port: Int,
             options: ScrcpyOptions,
             wmSize: String? = null,
+            tlsEnabled: Boolean = false,
+            authSecret: String? = null,
+            certFingerprint: String? = null,
             onStatus: (String) -> Unit = {},
             startup: StartupResources = StartupResources(),
             onControlFailure: (Throwable) -> Unit = {},
@@ -741,6 +744,9 @@ class ScrcpySession private constructor(
                         token = token,
                         options = options,
                         wmSize = wmSize,
+                        tlsEnabled = tlsEnabled,
+                        authSecret = authSecret,
+                        certFingerprint = certFingerprint,
                         startup = res,
                         onVideoConnecting = {
                             onStage(CheckupStage.DEPLOY)

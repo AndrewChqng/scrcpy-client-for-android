@@ -27,6 +27,30 @@ import java.util.concurrent.TimeUnit
 class LastDeviceTileService : TileService() {
 
     override fun onTileRequest(requestParams: RequestBuilders.TileRequest): ListenableFuture<TileBuilders.Tile> {
+        val task = object : java.util.concurrent.FutureTask<TileBuilders.Tile>({
+            buildTile(requestParams)
+        }) {
+            private val listeners = mutableListOf<Pair<Runnable, Executor>>()
+            override fun done() {
+                synchronized(listeners) {
+                    listeners.forEach { (r, e) -> e.execute(r) }
+                    listeners.clear()
+                }
+            }
+            fun addFutureListener(listener: Runnable, executor: Executor) {
+                synchronized(listeners) {
+                    if (isDone) executor.execute(listener) else listeners.add(listener to executor)
+                }
+            }
+        }
+        val future = object : ListenableFuture<TileBuilders.Tile>, java.util.concurrent.Future<TileBuilders.Tile> by task {
+            override fun addListener(listener: Runnable, executor: Executor) = task.addFutureListener(listener, executor)
+        }
+        ioExecutor.execute(task)
+        return future
+    }
+
+    private fun buildTile(requestParams: RequestBuilders.TileRequest): TileBuilders.Tile {
         val prefs = getSharedPreferences(WearMainViewModel.PREFS_NAME, Context.MODE_PRIVATE)
         val lastDeviceName = prefs.getString(WearMainViewModel.KEY_LAST_DEVICE_NAME, null)
             ?.takeIf { it.isNotBlank() }
@@ -84,7 +108,7 @@ class LastDeviceTileService : TileService() {
             )
             .build()
 
-        return immediateFuture(tile)
+        return tile
     }
 
     override fun onTileResourcesRequest(
@@ -107,5 +131,6 @@ class LastDeviceTileService : TileService() {
 
     private companion object {
         const val RESOURCES_VERSION = "1"
+        val ioExecutor: java.util.concurrent.ExecutorService = java.util.concurrent.Executors.newSingleThreadExecutor()
     }
 }

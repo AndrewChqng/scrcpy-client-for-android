@@ -281,15 +281,41 @@ class VideoDecoder(
                     lowLatencyRefused = true
                 }
         }
-        return createCodec(surface, lowLatency = false)
+        return try {
+            createCodec(surface, lowLatency = false)
+        } catch (primaryError: Exception) {
+            if (!lowLatencyRefusalApplies(surface.isValid, target.get().surface === surface)) throw primaryError
+            Log.w(TAG, "Primary decoder failed for $mimeType ${videoWidth}x$videoHeight, trying fallbacks", primaryError)
+            runCatching { return createCodec(surface, lowLatency = false, setMaxInputSize = false) }
+            val candidates = android.media.MediaCodecList(android.media.MediaCodecList.REGULAR_CODECS)
+                .codecInfos
+                .filter { !it.isEncoder && it.supportedTypes.any { t -> t.equals(mimeType, ignoreCase = true) } }
+            for (info in candidates) {
+                runCatching {
+                    return createCodec(surface, lowLatency = false, setMaxInputSize = false, codecName = info.name)
+                }
+            }
+            throw primaryError
+        }
     }
 
-    private fun createCodec(surface: Surface, lowLatency: Boolean): MediaCodec {
-        val created = MediaCodec.createDecoderByType(mimeType)
+    private fun createCodec(
+        surface: Surface,
+        lowLatency: Boolean,
+        setMaxInputSize: Boolean = true,
+        codecName: String? = null,
+    ): MediaCodec {
+        val created = if (codecName != null) {
+            MediaCodec.createByCodecName(codecName)
+        } else {
+            MediaCodec.createDecoderByType(mimeType)
+        }
         try {
             val format = MediaFormat.createVideoFormat(mimeType, videoWidth, videoHeight).apply {
                 codecConfig?.let { setByteBuffer("csd-0", ByteBuffer.wrap(it)) }
-                setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, 4 * 1024 * 1024)
+                if (setMaxInputSize) {
+                    setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, 4 * 1024 * 1024)
+                }
                 setInteger(MediaFormat.KEY_PRIORITY, 0)
                 if (lowLatency && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
                     setInteger(MediaFormat.KEY_LOW_LATENCY, 1)

@@ -33,6 +33,10 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -81,9 +85,12 @@ fun WatchHostCard(modifier: Modifier = Modifier) {
         CompanionHostService.start(context, selectedMode, securityEnabled = securityEnabled)
     }
 
+    val scope = rememberCoroutineScope()
     DisposableEffect(backend) {
         val listener = Shizuku.OnRequestPermissionResultListener { _, _ ->
-            status = backend.probeStatus()
+            scope.launch {
+                status = withContext(Dispatchers.IO) { backend.probeStatus() }
+            }
         }
         Shizuku.addRequestPermissionResultListener(listener)
         onDispose {
@@ -216,8 +223,19 @@ fun WatchHostCard(modifier: Modifier = Modifier) {
                                 Text("Grant Shizuku")
                             }
                         }
-                        OutlinedButton(onClick = { status = backend.probeStatus() }) {
+                        OutlinedButton(onClick = {
+                            scope.launch {
+                                status = withContext(Dispatchers.IO) { backend.probeStatus() }
+                            }
+                        }) {
                             Text("Refresh")
+                        }
+                        if (status.rootAvailable) {
+                            OutlinedButton(onClick = {
+                                scope.launch(Dispatchers.IO) { backend.resetDisplaySize() }
+                            }) {
+                                Text("Reset display size")
+                            }
                         }
                     }
                     Row(

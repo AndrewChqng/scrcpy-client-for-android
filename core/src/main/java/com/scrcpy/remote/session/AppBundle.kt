@@ -104,7 +104,15 @@ data class AppBundle(
             // An archive with a manifest of its own is one app, even one carrying others in its
             // assets: never a bundle of those.
             if (zip.getEntry("AndroidManifest.xml") != null) return null
-            val entries = zip.entries().toList().filterNot { it.isDirectory || isMacMetadata(it.name) }
+            val entries = mutableListOf<java.util.zip.ZipEntry>()
+            val zipEntries = zip.entries()
+            while (zipEntries.hasMoreElements()) {
+                val entry = zipEntries.nextElement()
+                if (!entry.isDirectory && !isMacMetadata(entry.name)) {
+                    entries.add(entry)
+                    if (entries.size > MAX_FILES) return named?.let { unreadable(it, 0) }
+                }
+            }
             val apks = entries.filter { it.name.lowercase(Locale.ROOT).endsWith(".apk") }
             val toc = zip.getEntry(TABLE_OF_CONTENTS)
             if (toc == null && apks.isEmpty()) return named?.let { unreadable(it, 0) }

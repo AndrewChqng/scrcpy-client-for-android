@@ -138,6 +138,7 @@ class CompanionHostService : Service() {
     }
 
     private fun stopHost(preserveError: Boolean = false) {
+        CompanionWearListenerService.closeAllChannels()
         unregisterMdns()
         Thread({ runCatching { backend.stop() } }, "host-stop").apply {
             isDaemon = true

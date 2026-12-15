@@ -250,8 +250,10 @@ class NsdAdbBrowser(context: Context) {
             if (previous != null) {
                 runCatching { manager.unregisterServiceInfoCallback(previous as NsdManager.ServiceInfoCallback) }
             }
-            runCatching {
+            try {
                 manager.registerServiceInfoCallback(serviceInfo, Executor { it.run() }, callback)
+            } catch (_: Throwable) {
+                synchronized(browserLock) { activeCallbacks.remove(name, callback) }
             }
         }
 

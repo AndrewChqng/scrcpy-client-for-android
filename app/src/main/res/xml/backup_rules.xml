@@ -4,4 +4,5 @@
     <exclude domain="sharedpref" path="scrcpy_remote.xml" />
     <exclude domain="sharedpref" path="shortcut_trust.xml" />
     <exclude domain="sharedpref" path="precision_pad.xml" />
+    <exclude domain="sharedpref" path="watch_host_prefs.xml" />
 </full-backup-content>

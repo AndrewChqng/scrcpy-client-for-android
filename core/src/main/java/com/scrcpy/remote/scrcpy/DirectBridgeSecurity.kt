@@ -35,8 +35,8 @@ object DirectBridgeTls {
     fun generatePin(): String = "%06d".format(random.nextInt(1_000_000))
 
     fun generateServerIdentity(): DirectBridgeIdentity {
-        val kpg = KeyPairGenerator.getInstance("RSA")
-        kpg.initialize(2048, random)
+        val kpg = KeyPairGenerator.getInstance("EC")
+        kpg.initialize(java.security.spec.ECGenParameterSpec("secp256r1"), random)
         val kp = kpg.generateKeyPair()
 
         val now = System.currentTimeMillis()
@@ -50,7 +50,7 @@ object DirectBridgeTls {
             notAfter,
             subject,
             kp.public,
-        ).build(JcaContentSignerBuilder("SHA256withRSA").build(kp.private))
+        ).build(JcaContentSignerBuilder("SHA256withECDSA").build(kp.private))
 
         val cert = JcaX509CertificateConverter().getCertificate(certHolder)
         val fingerprint = sha256Hex(cert.encoded)

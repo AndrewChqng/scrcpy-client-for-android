@@ -4,7 +4,7 @@ An open-source Android client for low-latency screen mirroring, audio streaming,
 
 Powered by the official unmodified [scrcpy](https://github.com/Genymobile/scrcpy) **5.1** server (built from the `third_party/scrcpy` submodule), Android `MediaCodec`, Jetpack Compose, and a hardened local `:libadb` transport stack (TLS 1.3 + BoringSSL-derived SPAKE2 pairing).
 
-- **Current version:** `3.9.1` (`versionCode` 88)
+- **Current version:** `3.9.2` (`versionCode` 89)
 - **Minimum Android version (controller):** Android 8.0 (API 26)
 - **Target / compile SDK:** Android 16 (API 36), 16 KB page-size aligned
 - **License:** [Apache-2.0](LICENSE)
@@ -149,7 +149,7 @@ third_party/libadb/
 
 ### Prerequisites
 
-- **JDK 17**
+- **JDK 21** (with `jvmTarget = 17` bytecode compatibility)
 - **Android SDK 36** (`platforms;android-36`, `build-tools;36.0.0`, `platform-tools`)
 
 The checked-in Gradle wrapper pins **Gradle 8.14.5** (with SHA-256 verification) and **Android Gradle Plugin 8.13.2**.
@@ -160,23 +160,23 @@ On macOS / Linux:
 
 ```bash
 chmod +x gradlew
-./gradlew :app:testDebugUnitTest :libadb:testDebugUnitTest :app:lintDebug :app:assembleDebug
+./gradlew :core:testDebugUnitTest :app:testDebugUnitTest :wear:testDebugUnitTest :libadb:testDebugUnitTest :app:lintDebug :app:assembleDebug
 ./gradlew :app:assembleLocalRelease
 ```
 
 On Windows PowerShell:
 
 ```powershell
-.\gradlew.bat :app:testDebugUnitTest :libadb:testDebugUnitTest :app:lintDebug :app:assembleDebug
+.\gradlew.bat :core:testDebugUnitTest :app:testDebugUnitTest :wear:testDebugUnitTest :libadb:testDebugUnitTest :app:lintDebug :app:assembleDebug
 .\gradlew.bat :app:assembleLocalRelease
 ```
 
 ### Build Variants
 
-- **`debug`** (`app/build/outputs/apk/debug/app-debug.apk`): Universal debuggable APK signed with the local Android debug keystore.
+- **`debug`** (`app/build/outputs/apk/debug/app-universal-debug.apk`): Universal debuggable APK signed with the local Android debug keystore.
 - **`localRelease`** (`app/build/outputs/apk/localRelease/app-localRelease.apk`): R8-minified, resource-shrunk sideload APK signed with the local debug keystore for testing optimized builds without production signing keys.
 - **`release`** (`:app:bundleRelease` / `:app:assembleRelease`): Production-signed build. Refuses to run unless signing credentials (`keystore.properties` or `SCRCPY_*` env vars) and public publisher metadata (`publisher.properties`) are configured.
-- **Optional per-ABI splits:** Pass `-PabiSplits=true` to emit per-ABI (`arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`) APKs alongside the universal APK.
+- **Per-ABI splits:** Enabled by default to emit per-ABI (`arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`) APKs alongside the universal APK.
 
 ### Release Signing Configuration (Optional)
 

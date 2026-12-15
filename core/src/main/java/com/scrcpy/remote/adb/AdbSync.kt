@@ -46,6 +46,7 @@ object AdbSync {
             val frame = ByteArray(8)
             val buffer = ByteArray(MAX_CHUNK)
             var total = 0L
+            val dataIn = DataInputStream(channel.input)
             while (true) {
                 readFully(channel.input, frame)
                 val id = String(frame, 0, 4, Charsets.US_ASCII)
@@ -57,7 +58,7 @@ object AdbSync {
                         if (length !in 1..MAX_CHUNK || total + length > expectedSize) {
                             throw IOException("Invalid server transfer length")
                         }
-                        DataInputStream(channel.input).readFully(buffer, 0, length)
+                        dataIn.readFully(buffer, 0, length)
                         digest.update(buffer, 0, length)
                         total += length
                     }

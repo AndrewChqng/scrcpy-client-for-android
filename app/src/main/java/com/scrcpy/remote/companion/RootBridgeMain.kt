@@ -1,6 +1,9 @@
 package com.scrcpy.remote.companion
 
 import com.scrcpy.remote.scrcpy.DirectBridgeProtocol
+import com.scrcpy.remote.scrcpy.ScrcpyServerVersion
+import java.io.File
+import java.security.MessageDigest
 import kotlin.system.exitProcess
 
 /**
@@ -15,9 +18,27 @@ object RootBridgeMain {
         }
         val jarPath = args[0]
         val port = args.getOrNull(1)?.toIntOrNull() ?: DirectBridgeProtocol.DEFAULT_PORT
-        val tlsEnabled = System.getenv("SCRCPY_TLS") == "1"
-        val authSecret = System.getenv("SCRCPY_AUTH_SECRET")?.takeIf { it.isNotBlank() }
-        val authPin = System.getenv("SCRCPY_AUTH_PIN")?.takeIf { it.isNotBlank() }
+        if (!verifySha256(File(jarPath), ScrcpyServerVersion.DEFAULT.sha256)) {
+            System.err.println("SCRCPY_BRIDGE_FAILED: server jar sha256 mismatch")
+            exitProcess(1)
+        }
+
+        val configLine = readLineFromStdin()
+        var tlsEnabled = false
+        var authSecret: String? = null
+        var authPin: String? = null
+        configLine.split(' ').forEach { token ->
+            val eq = token.indexOf('=')
+            if (eq > 0) {
+                val k = token.substring(0, eq)
+                val v = token.substring(eq + 1)
+                when (k) {
+                    "tls" -> tlsEnabled = v == "1"
+                    "secret" -> authSecret = v.takeIf { it.isNotBlank() }
+                    "pin" -> authPin = v.takeIf { it.isNotBlank() }
+                }
+            }
+        }
         val bridge = ScrcpyTcpBridge(
             serverJarPath = jarPath,
             port = port,
@@ -42,5 +63,32 @@ object RootBridgeMain {
         } finally {
             bridge.stop()
         }
+    }
+
+    private fun readLineFromStdin(): String {
+        val sb = StringBuilder()
+        while (true) {
+            val b = System.`in`.read()
+            if (b == -1 || b == '\n'.code) break
+            if (b != '\r'.code) sb.append(b.toChar())
+        }
+        return sb.toString().trim()
+    }
+
+    private fun verifySha256(file: File, expectedHex: String): Boolean {
+        if (!file.isFile) return false
+        return runCatching {
+            val md = MessageDigest.getInstance("SHA-256")
+            file.inputStream().use { input ->
+                val buf = ByteArray(16 * 1024)
+                while (true) {
+                    val read = input.read(buf)
+                    if (read <= 0) break
+                    md.update(buf, 0, read)
+                }
+            }
+            val actual = md.digest().joinToString("") { "%02x".format(it) }
+            actual.equals(expectedHex, ignoreCase = true)
+        }.getOrDefault(false)
     }
 }

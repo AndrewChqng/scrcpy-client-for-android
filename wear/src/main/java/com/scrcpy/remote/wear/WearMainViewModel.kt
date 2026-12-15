@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Context
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.wear.tiles.TileService
 import com.scrcpy.remote.adb.AdbPairingController
 import com.scrcpy.remote.adb.AdbPairingState
 import com.scrcpy.remote.adb.AdbQrPairing
@@ -21,13 +22,16 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 sealed interface WearProbeState {
     data object Idle : WearProbeState
     data class Probing(val status: String) : WearProbeState
     data class Ready(val request: WearConnectRequest, val result: DeviceProbeResult) : WearProbeState
-    data class Failed(val request: WearConnectRequest, val message: String) : WearProbeState
+    data class Failed(
+        val request: WearConnectRequest,
+        val message: String,
+        val details: String? = null,
+    ) : WearProbeState
 }
 
 class WearMainViewModel(application: Application) : AndroidViewModel(application) {
@@ -146,7 +150,9 @@ class WearMainViewModel(application: Application) : AndroidViewModel(application
             port = port,
             avatarIcon = DeviceIcon.PHONE,
         )
-        repository.saveDevice(device)
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            repository.saveDevice(device)
+        }
         return device
     }
 
@@ -197,6 +203,7 @@ class WearMainViewModel(application: Application) : AndroidViewModel(application
                     _probeState.value = WearProbeState.Failed(
                         request,
                         err.message?.takeIf { it.isNotBlank() } ?: "Could not reach device",
+                        err.stackTraceToString().take(2000),
                     )
                 },
             )
@@ -252,6 +259,9 @@ class WearMainViewModel(application: Application) : AndroidViewModel(application
             .putBoolean(KEY_LAST_DIRECT, directCompanion)
             .putString(KEY_LAST_WEAR_NODE, wearNodeId)
             .apply()
+        runCatching {
+            TileService.getUpdater(getApplication()).requestUpdate(LastDeviceTileService::class.java)
+        }
     }
 
     fun loadLastDevice(): WearConnectRequest? {

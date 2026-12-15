@@ -4,6 +4,9 @@ import android.content.Context
 import android.util.Log
 import com.scrcpy.remote.adb.AdbDeviceConnection
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.util.concurrent.Executors
@@ -27,11 +30,15 @@ suspend fun probeAdbDevice(
 ): AdbDeviceProbeResult = withContext(Dispatchers.IO) {
     val appContext = context.applicationContext
     val adb = AdbDeviceConnection.create(appContext)
+    val cancelHandle = currentCoroutineContext()[Job]?.invokeOnCompletion {
+        runCatching { adb.disconnect() }
+    }
     try {
         onStatus("Connecting to $host:$port…")
         if (!adb.connect(host, port)) {
             throw IOException("ADB handshake failed")
         }
+        currentCoroutineContext().ensureActive()
         onStatus("Querying display & model…")
         val wmOut = runCatching { adb.runShellCommand("wm size", 4_000) }.getOrDefault("")
         val modelOut = runCatching { adb.runShellCommand("getprop ro.product.model", 3_000) }.getOrDefault("")
@@ -60,6 +67,7 @@ suspend fun probeAdbDevice(
             encoders = encoders,
         )
     } finally {
+        cancelHandle?.dispose()
         runCatching { adb.disconnect() }
     }
 }

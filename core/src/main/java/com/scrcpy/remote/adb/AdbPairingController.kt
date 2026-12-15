@@ -83,12 +83,7 @@ class AdbPairingController(
     private fun startAttempt(invalid: String?, action: suspend (Long) -> Unit) {
         synchronized(lock) {
             if (pairingJob?.isCompleted == false) {
-                if (pairingJob?.isCancelled == true) {
-                    _state.value = AdbPairingState.Failure(
-                        application.getString(R.string.adb_pair_still_finishing),
-                    )
-                }
-                return
+                pairingJob?.cancel()
             }
             if (invalid != null) {
                 _state.value = AdbPairingState.Failure(invalid)

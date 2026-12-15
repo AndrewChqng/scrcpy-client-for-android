@@ -23,8 +23,7 @@ import java.net.Socket
  * auto-starting [CompanionHostService] and piping each channel to the local [ScrcpyTcpBridge].
  */
 class CompanionWearListenerService : WearableListenerService() {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val activeResources = java.util.concurrent.ConcurrentHashMap.newKeySet<java.io.Closeable>()
+    private val scope get() = pipeScope
 
     override fun onMessageReceived(messageEvent: MessageEvent) {
         if (messageEvent.path != DirectBridgeProtocol.WEAR_PATH_WAKE) return
@@ -127,9 +126,8 @@ class CompanionWearListenerService : WearableListenerService() {
     }
 
     override fun onDestroy() {
-        activeResources.forEach { runCatching { it.close() } }
-        activeResources.clear()
-        scope.cancel()
+        // GMS unbinds WearableListenerService shortly after onChannelOpened() returns;
+        // keep active Data Layer pipes alive until CompanionHostService stops.
         super.onDestroy()
     }
 
@@ -144,7 +142,14 @@ class CompanionWearListenerService : WearableListenerService() {
         } ?: CompanionHostService.state.value
     }
 
-    private companion object {
-        const val TAG = "CompanionWearListener"
+    companion object {
+        private const val TAG = "CompanionWearListener"
+        private val pipeScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        private val activeResources = java.util.concurrent.CopyOnWriteArrayList<java.io.Closeable>()
+
+        fun closeAllChannels() {
+            activeResources.forEach { runCatching { it.close() } }
+            activeResources.clear()
+        }
     }
 }

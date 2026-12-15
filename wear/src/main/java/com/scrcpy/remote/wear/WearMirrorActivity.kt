@@ -10,6 +10,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
 import androidx.compose.foundation.background
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -264,8 +265,13 @@ class WearMirrorActivity : ComponentActivity() {
                         }
 
                         is MirrorUiState.Failed -> {
+                            var showDetails by remember { mutableStateOf(false) }
                             Column(
-                                modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.9f)).padding(20.dp),
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .background(Color.Black.copy(alpha = 0.9f))
+                                    .padding(16.dp)
+                                    .verticalScroll(androidx.compose.foundation.rememberScrollState()),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.Center,
                             ) {
@@ -273,15 +279,19 @@ class WearMirrorActivity : ComponentActivity() {
                                     text = ui.message,
                                     style = MaterialTheme.typography.caption2,
                                     color = Color(0xFFE57373),
-                                    textAlign = TextAlign.Center,
-                                    maxLines = 4,
-                                    overflow = TextOverflow.Ellipsis,
+                                    textAlign = if (showDetails) TextAlign.Start else TextAlign.Center,
+                                    maxLines = if (showDetails) Int.MAX_VALUE else 4,
+                                    overflow = if (showDetails) TextOverflow.Clip else TextOverflow.Ellipsis,
                                 )
                                 Spacer(Modifier.height(10.dp))
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     CompactChip(
                                         onClick = { viewModel.reconnect() },
                                         label = { Text(stringResource(R.string.retry_action)) },
+                                    )
+                                    CompactChip(
+                                        onClick = { showDetails = !showDetails },
+                                        label = { Text(if (showDetails) "Less" else "Details") },
                                     )
                                     CompactChip(
                                         onClick = {
