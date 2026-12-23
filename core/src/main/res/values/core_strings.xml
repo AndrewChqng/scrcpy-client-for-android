@@ -102,7 +102,7 @@
     <string name="setting_preset_responsive">Most responsive</string>
     <string name="setting_preset_balanced">Balanced</string>
     <string name="setting_preset_quality">Best picture</string>
-    <string name="server_v50">scrcpy 5.1</string>
+    <string name="server_v50">scrcpy 5.2</string>
     <string name="session_starting">Starting&#8230;</string>
     <string name="session_timeout">Connection timed out. Check the target address, debugging authorization and network.</string>
     <string name="audio_disabled_target">The target could not enable audio.</string>

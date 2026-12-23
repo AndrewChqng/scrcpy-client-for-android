@@ -1,11 +1,11 @@
-> Only official unmodified scrcpy **5.1** is bundled. Server selection and the
+> Only official unmodified scrcpy **5.2** is bundled. Server selection and the
 > 4.1 fallback described in the historical comparison below have been removed.
-> Historical server tokens migrate to 5.1; all audio sources are offered without version gates.
+> Historical server tokens migrate to 5.2; all audio sources are offered without version gates.
 > Android 13 playback duplication recovery is Hear it here, not an older server.
 
 # scrcpy Server Features & Protocol Support
 
-Scrcpy Android bundles the official unmodified `scrcpy` **5.1** server and implements a native Android client using `MediaCodec`, Jetpack Compose, and `:libadb`. This document maps upstream `scrcpy` 5.x server changes and all 57 server options to their support in this client.
+Scrcpy Android bundles the official unmodified `scrcpy` **5.2** server and implements a native Android client using `MediaCodec`, Jetpack Compose, and `:libadb`. This document maps upstream `scrcpy` 5.x server changes and all 57 server options to their support in this client.
 
 Desktop-client features do not carry over. The app decodes with Android's MediaCodec, draws
 with Android views and speaks the ADB protocol itself, so a feature marked *desktop only* is

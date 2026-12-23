@@ -2,7 +2,7 @@
 
 An open-source Android client for low-latency screen mirroring, audio streaming, remote input, file transfer, and app management on another Android device over ADB/TCP and Android 11+ Wireless Debugging.
 
-Powered by the official unmodified [scrcpy](https://github.com/Genymobile/scrcpy) **5.1** server (built from the `third_party/scrcpy` submodule), Android `MediaCodec`, Jetpack Compose, and a hardened local `:libadb` transport stack (TLS 1.3 + BoringSSL-derived SPAKE2 pairing).
+Powered by the official unmodified [scrcpy](https://github.com/Genymobile/scrcpy) **5.2** server (built from the `third_party/scrcpy` submodule), Android `MediaCodec`, Jetpack Compose, and a hardened local `:libadb` transport stack (TLS 1.3 + BoringSSL-derived SPAKE2 pairing).
 
 - **Current version:** `3.9.2` (`versionCode` 89)
 - **Minimum Android version (controller):** Android 8.0 (API 26)
@@ -51,7 +51,7 @@ Build the local release APKs:
 
 - [Documentation Index](docs/README.md)
 - [Changelog](CHANGELOG.md)
-- [scrcpy 5.1 Server Features & Option Mapping](docs/SCRCPY_FEATURES.md)
+- [scrcpy 5.2 Server Features & Option Mapping](docs/SCRCPY_FEATURES.md)
 - [Privacy Policy](app/src/main/assets/legal/privacy-policy.md) ([HTML](docs/privacy-policy.html))
 - [Third-Party Software Notices](THIRD_PARTY_NOTICES.md) & [Third-Party Sources](third_party/README.md)
 - [Contributing](CONTRIBUTING.md) · [Security Policy](SECURITY.md) · [License](LICENSE)
@@ -109,7 +109,7 @@ Supported query parameters:
 | `stayAwake` | `true`, `false` | Keep target awake while charging |
 | `keepActive` | `true`, `false` | Periodically signal user activity without changing system settings |
 | `showTouches` | `true`, `false` | Show touch indicators on target screen |
-| `server` | `5.1` (legacy `4.1` / `5.0` / `5.0.1` tokens migrate to `5.1`) | Compatibility server parameter |
+| `server` | `5.2` (legacy `4.1` / `5.0` / `5.0.1` / `5.1` tokens migrate to `5.2`) | Compatibility server parameter |
 
 Unknown, duplicate, out-of-range, or conflicting parameters reject the entire link rather than silently ignoring fields.
 
@@ -121,7 +121,7 @@ Unknown, duplicate, out-of-range, or conflicting parameters reject the entire li
 core/src/main/java/com/scrcpy/remote/
 ├── adb/        # ADB/TLS connection management, sync: file push, mDNS port discovery, RSA/X.509 identity
 ├── data/       # Saved devices, per-device & global settings codecs, versioned backups, rollback snapshots
-├── scrcpy/     # scrcpy 5.1 options, stream framing, control/device messages, app/camera/display/encoder parsers
+├── scrcpy/     # scrcpy 5.2 options, stream framing, control/device messages, app/camera/display/encoder parsers
 └── session/    # MirrorSession, MediaCodec video/audio pumps, PCM playback, MP4 muxer, APK/bundle installer
 
 app/src/main/java/com/scrcpy/remote/
@@ -141,7 +141,7 @@ third_party/libadb/
 - **Bounded Backpressure:** Video (`4 MiB` packet cap, `8 MiB` ownership budget) and audio (`256 KiB` packet cap, `512 KiB` ownership budget) use pooled buffers and consumer-driven ADB packet acknowledgements (`2 MiB` peer-credit ceiling) so stalled decoders or networks cannot exhaust heap memory.
 - **Input Safety:** Coalesced per-pointer move queues preserve all down/up/key/scroll transitions in order, release held pointers and keys on disconnect/focus-loss/rotation/lock, and enforce `SessionInputGate` boundaries when Input Lock is active.
 - **Foreground Lifecycle:** Active sessions hold an Android `connectedDevice` foreground service (`mediaPlayback` when background audio is active; `dataSync` during active file transfers with Android 15 timeout handling).
-- **Bundled Server Verification:** Built directly from the `third_party/scrcpy` submodule (`v5.1`) during Gradle build into `scrcpy-server-v5.1`. Both the APK asset and the remote copy on `/data/local/tmp/` are verified by SHA-256 before execution, and `BundledServerTest` pins the generated binary digest, size, and embedded version string.
+- **Bundled Server Verification:** Built directly from the `third_party/scrcpy` submodule (`v5.2`) during Gradle build into `scrcpy-server-v5.2`. Both the APK asset and the remote copy on `/data/local/tmp/` are verified by SHA-256 before execution, and `BundledServerTest` pins the generated binary digest, size, and embedded version string.
 
 ---
 
@@ -208,4 +208,4 @@ With an Android 8.0+ (API 26–36) emulator or authorized test device connected:
 - **Zero Telemetry:** Scrcpy Android has no user accounts, analytics, crash-reporting SDKs, or ad networks. All screen, audio, input, clipboard, and file traffic flows directly between your controller device and the target device over your local connection.
 - **Project License:** Original code in this repository is licensed under the [Apache License 2.0](LICENSE).
 - **Third-Party Components:** Every bundled and runtime dependency is permissively licensed (`Apache-2.0`, `MIT`, `BSD-3-Clause`) and listed both in-app (**Settings -> App info -> Open-source licenses**) and in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
-- **AI-Assisted Development:** The Wear OS client, integrated Watch Host, mDNS/QR pairing flows, and scrcpy `5.1` submodule integration were developed with assistance from **Antigravity (Google DeepMind)**. Experimental features (such as Wear Data Layer fallback and low-bandwidth encoder presets) are provided as-is—test carefully on your own devices.
+- **AI-Assisted Development:** The Wear OS client, integrated Watch Host, mDNS/QR pairing flows, and scrcpy `5.2` submodule integration were developed with assistance from **Antigravity (Google DeepMind)**. Experimental features (such as Wear Data Layer fallback and low-bandwidth encoder presets) are provided as-is—test carefully on your own devices.

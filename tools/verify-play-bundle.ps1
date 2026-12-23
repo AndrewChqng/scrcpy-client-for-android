@@ -8,7 +8,7 @@ param(
 )
 # Checks an App Bundle before it is uploaded to Google Play: bundletool accepts it, it is not
 # debuggable and not signed with a debug key, its version and target API are what you expect, it
-# carries the privacy policy and open-source notices App info shows, the sole scrcpy 5.1 server
+# carries the privacy policy and open-source notices App info shows, the sole scrcpy 5.2 server
 # exactly as released, and not the LGPL library the app
 # replaced, and every APK Play could make from it keeps native code aligned for 16 KB memory pages.
 # With -Device, it also installs the APKs Play would deliver to that device. Needs Java 17 on the
@@ -68,7 +68,7 @@ try { $entries = @($archive.Entries | ForEach-Object FullName) } finally { $arch
 foreach ($asset in 'base/assets/legal/privacy-policy.md', 'base/assets/open-source/notices.json') {
     if ($entries -notcontains $asset) { $problems.Add("It has no $asset, which App info needs.") }
 }
-# Only official scrcpy 5.1: reject extra server assets as well as a wrong digest.
+# Only official scrcpy 5.2: reject extra server assets as well as a wrong digest.
 $registry = Join-Path $PSScriptRoot '..\core\src\main\java\com\scrcpy\remote\scrcpy\BundledScrcpyServerMeta.kt'
 $versionMatch = if (Test-Path -LiteralPath $registry) {
     [regex]::Match([IO.File]::ReadAllText($registry), 'const val VERSION = "([0-9.]+)"')
@@ -76,12 +76,12 @@ $versionMatch = if (Test-Path -LiteralPath $registry) {
 $shaMatch = if (Test-Path -LiteralPath $registry) {
     [regex]::Match([IO.File]::ReadAllText($registry), 'const val SHA256 = "([0-9a-f]{64})"')
 } else { $null }
-if (-not $versionMatch -or -not $versionMatch.Success -or $versionMatch.Groups[1].Value -ne '5.1' -or -not $shaMatch -or -not $shaMatch.Success) {
-    $problems.Add("The registry must contain only scrcpy 5.1.")
+if (-not $versionMatch -or -not $versionMatch.Success -or $versionMatch.Groups[1].Value -ne '5.2' -or -not $shaMatch -or -not $shaMatch.Success) {
+    $problems.Add("The registry must contain only scrcpy 5.2.")
 }
 $serverAssets = @($entries | Where-Object { $_ -match '^base/assets/scrcpy-server' })
-if ($serverAssets.Count -ne 1 -or $serverAssets[0] -ne 'base/assets/scrcpy-server-v5.1') {
-    $problems.Add('The bundle must contain exactly the scrcpy 5.1 server asset.')
+if ($serverAssets.Count -ne 1 -or $serverAssets[0] -ne 'base/assets/scrcpy-server-v5.2') {
+    $problems.Add('The bundle must contain exactly the scrcpy 5.2 server asset.')
 }
 $archive = [IO.Compression.ZipFile]::OpenRead($Bundle)
 try {

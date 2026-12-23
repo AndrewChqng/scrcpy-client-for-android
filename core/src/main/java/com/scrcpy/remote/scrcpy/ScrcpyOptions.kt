@@ -7,7 +7,7 @@ import kotlin.random.Random
  *
  * The first argument is always the version of the server being started, which it checks against its
  * own and refuses any other. Remaining arguments are `key=value` pairs; only non-default values need
- * to be sent. The official bundled scrcpy 5.1 server accepts these options.
+ * to be sent. The official bundled scrcpy 5.2 server accepts these options.
  */
 data class ScrcpyOptions(
     val scid: Int = newScid(),
