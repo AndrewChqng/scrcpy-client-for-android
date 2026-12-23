@@ -101,6 +101,7 @@ class WearMirrorActivity : ComponentActivity() {
                 node,
                 options,
                 wmSize = wmSize,
+                transportMode = streamConfig.transportMode,
                 onTransportSelected = { label -> runOnUiThread { transportLabel = label } },
             )
         }

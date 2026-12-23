@@ -52,6 +52,15 @@ enum class WearCropMode(val label: String) {
     }
 }
 
+enum class WearTransportMode(val label: String) {
+    AUTO("Auto (Wi-Fi → BT)"),
+    WIFI_ONLY("Wi-Fi only"),
+    BT_ONLY("Bluetooth only"),
+    ;
+
+    fun next(): WearTransportMode = entries[(ordinal + 1) % entries.size]
+}
+
 enum class WearCameraMode(
     val label: String,
     val facing: CameraFacing?,
@@ -86,6 +95,7 @@ data class WearStreamConfig(
     val iFrameIntervalSec: Int = DEFAULT_IFRAME_INTERVAL_SEC,
     val cbrMode: Boolean = false,
     val adaptiveBitrate: Boolean = false,
+    val transportMode: WearTransportMode = WearTransportMode.AUTO,
 ) {
     val videoCodecOptions: String?
         get() = if (cbrMode || lowBandwidthMode) {
@@ -110,6 +120,7 @@ data class WearStreamConfig(
     fun nextOrientationLock(): WearStreamConfig = copy(orientationLock = orientationLock.next())
     fun nextCropMode(): WearStreamConfig = copy(cropMode = cropMode.next())
     fun nextCameraMode(): WearStreamConfig = copy(cameraMode = cameraMode.next())
+    fun nextTransportMode(): WearStreamConfig = copy(transportMode = transportMode.next())
     fun nextIFrameInterval(): WearStreamConfig = copy(iFrameIntervalSec = cycleNext(IFRAME_OPTIONS, iFrameIntervalSec))
     fun toggleLowBandwidthMode(): WearStreamConfig = copy(
         lowBandwidthMode = !lowBandwidthMode,
@@ -234,6 +245,7 @@ private data class WearStreamConfigDto(
     val iFrameIntervalSec: Int = WearStreamConfig.DEFAULT_IFRAME_INTERVAL_SEC,
     val cbrMode: Boolean = false,
     val adaptiveBitrate: Boolean = false,
+    val transportMode: String = WearTransportMode.AUTO.name,
 )
 
 private val streamConfigJson = Json {
@@ -266,6 +278,7 @@ fun WearStreamConfig.toJson(): String = streamConfigJson.encodeToString(
         iFrameIntervalSec = iFrameIntervalSec,
         cbrMode = cbrMode,
         adaptiveBitrate = adaptiveBitrate,
+        transportMode = transportMode.name,
     ),
 )
 
@@ -297,5 +310,7 @@ fun parseWearStreamConfig(json: String): WearStreamConfig? = runCatching {
             ?: WearStreamConfig.DEFAULT_IFRAME_INTERVAL_SEC,
         cbrMode = dto.cbrMode,
         adaptiveBitrate = dto.adaptiveBitrate,
+        transportMode = WearTransportMode.entries.firstOrNull { it.name == dto.transportMode }
+            ?: WearTransportMode.AUTO,
     )
 }.getOrNull()

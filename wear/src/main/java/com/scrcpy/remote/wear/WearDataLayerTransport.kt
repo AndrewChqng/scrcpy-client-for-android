@@ -43,6 +43,7 @@ object WearDataLayerTransport {
         nodeId: String,
         options: ScrcpyOptions,
         wmSize: String? = null,
+        transportMode: WearTransportMode = WearTransportMode.AUTO,
         onTransportSelected: (String) -> Unit = {},
     ): (StartupResources, (String) -> Unit) -> ScrcpyByteStreams = { startup, onStatus ->
         val appContext = context.applicationContext
@@ -55,7 +56,11 @@ object WearDataLayerTransport {
         }
 
         val ready = DirectBridgeProtocol.parseReadyPayload(readyReply)
-        if (ready != null && ready.host != "127.0.0.1") {
+        if (transportMode == WearTransportMode.BT_ONLY) {
+            onStatus("Connecting via Bluetooth Data Layer…")
+            onTransportSelected("BT")
+            openBluetoothChannels(appContext, nodeId, token, options, wmSize, startup)
+        } else if (ready != null && ready.host != "127.0.0.1") {
             onStatus("Trying Wi-Fi ${ready.host}:${ready.port}…")
             val tcpStreams = tryOpenLanTcp(
                 host = ready.host,
@@ -71,11 +76,15 @@ object WearDataLayerTransport {
             if (tcpStreams != null) {
                 onTransportSelected("Wi-Fi")
                 tcpStreams
+            } else if (transportMode == WearTransportMode.WIFI_ONLY) {
+                throw IOException("Wi-Fi connection failed to ${ready.host}:${ready.port} (Wi-Fi only mode)")
             } else {
                 onStatus("Switching to Bluetooth Data Layer…")
                 onTransportSelected("BT")
                 openBluetoothChannels(appContext, nodeId, token, options, wmSize, startup)
             }
+        } else if (transportMode == WearTransportMode.WIFI_ONLY) {
+            throw IOException("Phone did not report a Wi-Fi address (Wi-Fi only mode)")
         } else {
             onStatus("Connecting via Bluetooth Data Layer…")
             onTransportSelected("BT")

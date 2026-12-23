@@ -268,6 +268,28 @@ internal fun WearStreamSettingsScreen(
                         colors = ChipDefaults.secondaryChipColors(),
                     )
                 }
+                if (viewModel != null) {
+                    item {
+                        Chip(
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = { viewModel.cycleTransportMode() },
+                            label = { Text("Transport") },
+                            secondaryLabel = {
+                                Text(
+                                    text = config.transportMode.label,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            },
+                            icon = { Icon(WearIcons.Wifi, contentDescription = null) },
+                            colors = if (config.transportMode != WearTransportMode.AUTO) {
+                                ChipDefaults.primaryChipColors()
+                            } else {
+                                ChipDefaults.secondaryChipColors()
+                            },
+                        )
+                    }
+                }
                 item {
                     Chip(
                         modifier = Modifier.fillMaxWidth(),

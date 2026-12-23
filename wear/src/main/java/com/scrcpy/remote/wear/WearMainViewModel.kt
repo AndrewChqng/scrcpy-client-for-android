@@ -115,6 +115,8 @@ class WearMainViewModel(application: Application) : AndroidViewModel(application
 
     fun cycleCameraMode() = updateStreamConfig { it.nextCameraMode() }
 
+    fun cycleTransportMode() = updateStreamConfig { it.nextTransportMode() }
+
     fun cycleIFrameInterval() = updateStreamConfig { it.nextIFrameInterval() }
 
     fun toggleCbrMode() = updateStreamConfig { it.copy(cbrMode = !it.cbrMode, lowBandwidthMode = !it.cbrMode) }
