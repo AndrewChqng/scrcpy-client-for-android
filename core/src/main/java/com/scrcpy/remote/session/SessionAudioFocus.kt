@@ -16,7 +16,7 @@ import androidx.core.content.ContextCompat
 import java.io.Closeable
 
 /** Main-thread policy: transient focus loss mutes; permanent loss/noisy routes need user resume. */
-internal class SessionAudioFocus(
+class SessionAudioFocus(
     context: Context,
     private val onFocus: (granted: Boolean, permanent: Boolean) -> Unit,
     private val onNoisy: () -> Unit,

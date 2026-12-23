@@ -2,7 +2,7 @@ package com.scrcpy.remote.session
 
 import java.util.ArrayDeque
 
-internal data class PcmPresentation(
+data class PcmPresentation(
     val framePosition: Long,
     val nanoTime: Long,
     val timestampAvailable: Boolean,
@@ -23,7 +23,7 @@ data class MediaTimingDiagnostics(
     val videoAheadMs: Int? = null,
 )
 
-internal sealed interface VideoPresentation {
+sealed interface VideoPresentation {
     data object Immediate : VideoPresentation
     data class At(val nanoTime: Long) : VideoPresentation
 }
@@ -46,7 +46,7 @@ class AudioPresentationClock(
     private var audible = true
     private var state = MediaTimingDiagnostics(synchronized = synchronizeVideo)
 
-    internal fun record(firstFrame: Long, count: Int, ptsUs: Long?, sampleRate: Int) = synchronized(lock) {
+    fun record(firstFrame: Long, count: Int, ptsUs: Long?, sampleRate: Int) = synchronized(lock) {
         require(firstFrame >= 0 && count > 0 && sampleRate > 0)
         rate = sampleRate
         lastWritten = firstFrame + count
@@ -59,7 +59,7 @@ class AudioPresentationClock(
         }
     }
 
-    internal fun observe(position: PcmPresentation?, stats: PcmPlaybackStats, nowNanos: Long) = synchronized(lock) {
+    fun observe(position: PcmPresentation?, stats: PcmPlaybackStats, nowNanos: Long) = synchronized(lock) {
         state = state.copy(
             audioQueuedMs = (stats.queuedFrames.toLong() * 1_000 / rate).toInt(),
             droppedFrames = stats.droppedFrames,
@@ -85,7 +85,7 @@ class AudioPresentationClock(
         state = state.copy(clockReady = anchor != null)
     }
 
-    internal fun videoPresentation(ptsUs: Long, nowNanos: Long): VideoPresentation = synchronized(lock) {
+    fun videoPresentation(ptsUs: Long, nowNanos: Long): VideoPresentation = synchronized(lock) {
         val current = anchor
         if (current == null || nowNanos > current.validUntilNanos || nowNanos - current.nanoTime !in 0..150_000_000L) {
             state = state.copy(clockReady = false, videoDelayMs = 0, videoAheadMs = null)

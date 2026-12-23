@@ -24,7 +24,7 @@ import java.nio.ByteBuffer
  * Every method is synchronized because frames arrive on the codec worker, sound on the audio
  * worker, and the user starts and stops from the main thread.
  */
-internal class SessionRecorder(
+class SessionRecorder(
     private val destination: File,
     private val withSound: Boolean = false,
     freeSpace: () -> Long = { (destination.absoluteFile.parentFile ?: destination).usableSpace },

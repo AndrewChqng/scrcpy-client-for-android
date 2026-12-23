@@ -10,7 +10,7 @@ import android.util.Log
 import java.io.IOException
 import java.nio.ByteBuffer
 
-internal class AudioTrackOutput(sampleRate: Int, channels: Int, encoding: Int) : PcmOutput {
+class AudioTrackOutput(sampleRate: Int, channels: Int, encoding: Int) : PcmOutput {
     private val track: AudioTrack
     private val timestamp = AudioTimestamp()
     private val headCounter = FramePositionCounter()

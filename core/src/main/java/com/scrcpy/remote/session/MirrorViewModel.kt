@@ -1206,7 +1206,7 @@ class MirrorViewModel @JvmOverloads constructor(
 
     /** [sendKeyEvent] with the clip supplied, for the same reason as [pushClipboard]'s. */
     @androidx.annotation.VisibleForTesting
-    internal fun sendKeyEvent(
+    fun sendKeyEvent(
         action: Int,
         keycode: Int,
         repeat: Int,
@@ -1546,7 +1546,7 @@ class MirrorViewModel @JvmOverloads constructor(
     }
 
     @androidx.annotation.VisibleForTesting
-    internal fun appRemovalCheckRunning(): Boolean = removalCheck?.isActive == true
+    fun appRemovalCheckRunning(): Boolean = removalCheck?.isActive == true
 
     /**
      * Asks the device which video encoders it has.
@@ -2241,7 +2241,7 @@ class MirrorViewModel @JvmOverloads constructor(
         openAppPage(app, page) { active, command -> active.runAppCommand(command) }
 
     @androidx.annotation.VisibleForTesting
-    internal fun openAppPage(app: DeviceApp, page: DeviceAppPages.Page, run: (ScrcpySession, String) -> String): Boolean {
+    fun openAppPage(app: DeviceApp, page: DeviceAppPages.Page, run: (ScrcpySession, String) -> String): Boolean {
         if (page !in DeviceAppPages.offered(app)) {
             Log.w(TAG, "Refusing $page for ${app.packageName}, which came with the device")
             return false
@@ -2305,7 +2305,7 @@ class MirrorViewModel @JvmOverloads constructor(
      * mirrors its clipboard to the host and writes the host's text back within milliseconds.
      */
     @androidx.annotation.VisibleForTesting
-    internal fun pushClipboard(paste: Boolean, readClip: () -> ClipData?) {
+    fun pushClipboard(paste: Boolean, readClip: () -> ClipData?) {
         if (paste && input.state.locked) { reportInputLocked(); return }
         val context = getApplication<Application>()
         val item = readClip()?.takeIf { it.itemCount > 0 }?.getItemAt(0)

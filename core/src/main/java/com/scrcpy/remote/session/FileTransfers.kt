@@ -56,7 +56,7 @@ object FileTransfers {
         }
 
     /** The source can block independently of the ADB destination, so cancellation owns both. */
-    internal fun <T> withSource(
+    fun <T> withSource(
         resolver: ContentResolver,
         uri: Uri,
         signal: CancellationSignal,

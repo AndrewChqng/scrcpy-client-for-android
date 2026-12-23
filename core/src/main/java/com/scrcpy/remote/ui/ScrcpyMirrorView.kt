@@ -115,10 +115,10 @@ class ScrcpyMirrorView @JvmOverloads constructor(
     var onPrecisionPadChanged: ((dragging: Boolean, cursorX: Float, cursorY: Float) -> Unit)? = null
 
     /** Where the cursor tip is drawn, in view pixels, while the pad is showing one. */
-    internal val precisionPadCursor: Pair<Float, Float>?
+    val precisionPadCursor: Pair<Float, Float>?
         get() = if (!precisionPad || inputState.locked) null else currentLayout()?.let { pad.cursorView(it) }
 
-    internal val precisionPadDragging: Boolean get() = pad.dragging
+    val precisionPadDragging: Boolean get() = pad.dragging
 
     /** "Hold to drag": presses and holds at the cursor, or lifts the held press. */
     fun togglePrecisionPadDrag() {

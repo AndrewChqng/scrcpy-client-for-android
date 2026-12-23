@@ -4,7 +4,7 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
 /** A short ramp across catch-up/route discontinuities avoids a full-scale sample step. */
-internal class PcmTransition(sampleRate: Int, private val channels: Int, private val floatPcm: Boolean) {
+class PcmTransition(sampleRate: Int, private val channels: Int, private val floatPcm: Boolean) {
     private val rampFrames = (sampleRate * 5 / 1_000).coerceAtLeast(1)
     private val previous = DoubleArray(channels)
     private var remaining = 0

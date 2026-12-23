@@ -5,7 +5,7 @@ import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 
-internal interface PcmOutput : Closeable {
+interface PcmOutput : Closeable {
     fun play()
     fun setMuted(muted: Boolean)
     fun write(data: ByteArray, offset: Int, length: Int): Int
@@ -21,10 +21,10 @@ internal interface PcmOutput : Closeable {
     fun unblockWriter() {}
 }
 
-internal data class PcmPlaybackStats(val queuedFrames: Int, val writtenFrames: Long, val droppedFrames: Long)
+data class PcmPlaybackStats(val queuedFrames: Int, val writtenFrames: Long, val droppedFrames: Long)
 
 /** The decoder never waits for AudioTrack. Only this worker owns output operations and release. */
-internal class PcmPlayback(
+class PcmPlayback(
     private val sampleRate: Int,
     private val frameSize: Int,
     private val targetMillis: Int,
