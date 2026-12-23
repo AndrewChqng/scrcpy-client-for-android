@@ -18,6 +18,8 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    permissions:
+      contents: write
 
     steps:
       - uses: actions/checkout@v4
@@ -76,6 +78,30 @@ jobs:
           for apk in "$debug" "$local_release" "$wear_release"; do
             "$tools/aapt2" dump badging "$apk" | grep "^package: name='com.andrewchqng.scrcpyremote' versionCode='$expected_code' versionName='$expected_name'"
           done
+
+      - name: Publish GitHub Release
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          version_name="$(sed -n 's/.*extra\["appVersionName"\][[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' build.gradle.kts | head -1)"
+          test -n "$version_name"
+          tag="v$version_name"
+          shopt -s nullglob
+          assets=(
+            app/build/outputs/apk/localRelease/*.apk
+            app/build/outputs/apk/localRelease/*.apks
+            wear/build/outputs/apk/localRelease/*.apk
+            wear/build/outputs/apk/localRelease/*.apks
+          )
+          test "${#assets[@]}" -gt 0
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" "${assets[@]}" --clobber
+          else
+            gh release create "$tag" "${assets[@]}" --target "$GITHUB_SHA" --title "$tag" --generate-notes
+          fi
 
       - name: Upload test and lint reports
         if: always()
