@@ -74,6 +74,7 @@ val buildScrcpyServer by tasks.registering {
         }
 
         val assetsDir = outAssetsDir.get().asFile.apply { mkdirs() }
+        assetsDir.listFiles { f -> f.name.startsWith("scrcpy-server-v") }?.forEach { it.delete() }
         val targetAsset = File(assetsDir, "scrcpy-server-v$scrcpyServerVersion")
         builtServer.copyTo(targetAsset, overwrite = true)
 
@@ -104,6 +105,7 @@ android {
     defaultConfig {
         minSdk = androidPhoneMinSdk
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        resValue("string", "server_v50", "scrcpy $scrcpyServerVersion")
     }
 
     sourceSets["main"].apply {

@@ -231,7 +231,7 @@ class LinkEndpointParserTest {
         for (version in listOf("4.1", "5.0", "V4_1", "V5_0", "5.0.1", "5.1", "5.2")) {
             val parsed = parseLinkEndpoint("scrcpy://connect?host=10.0.0.2&server=$version")
             assertEquals(ScrcpyServerVersion.V5_0, parsed?.request?.server)
-            assertEquals("server=5.2", parsed?.request?.toQuery())
+            assertEquals("server=${com.scrcpy.remote.scrcpy.ScrcpyServerVersion.DEFAULT.version}", parsed?.request?.toQuery())
         }
         assertEquals(null, parseLinkEndpoint("scrcpy://connect?host=10.0.0.2&server=5.0.2"))
     }

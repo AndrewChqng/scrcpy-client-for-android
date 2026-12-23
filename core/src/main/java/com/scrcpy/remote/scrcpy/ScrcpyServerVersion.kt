@@ -28,6 +28,7 @@ enum class ScrcpyServerVersion(
 
         /** Compatibility parsing only: no historical token can deploy an older server. */
         fun of(version: String): ScrcpyServerVersion? = when (version) {
+            DEFAULT.version, "V${DEFAULT.version.replace('.', '_')}",
             "4.1", "5.0", "5.0.1", "5.1", "5.2", "V4_1", "V5_0", "V5_1", "V5_2" -> DEFAULT
             else -> null
         }

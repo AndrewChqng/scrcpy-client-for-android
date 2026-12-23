@@ -153,8 +153,8 @@ class DeviceAppListParserTest {
         val command = ScrcpySession.listAppsCommand(ScrcpyServerVersion.V5_0)
         assertTrue(command, command.contains("cleanup=false"))
         assertTrue(command, command.contains("list_apps=true"))
-        assertTrue(command, command.contains("com.genymobile.scrcpy.Server 5.2 "))
-        assertTrue(command, command.startsWith("CLASSPATH=/data/local/tmp/scrcpy-server-5.2.jar "))
+        assertTrue(command, command.contains("com.genymobile.scrcpy.Server ${com.scrcpy.remote.scrcpy.ScrcpyServerVersion.DEFAULT.version} "))
+        assertTrue(command, command.startsWith("CLASSPATH=/data/local/tmp/scrcpy-server-${com.scrcpy.remote.scrcpy.ScrcpyServerVersion.DEFAULT.version}.jar "))
     }
 
     @Test fun theListCommandsRunTheServerTheSessionRuns() {
@@ -165,8 +165,8 @@ class DeviceAppListParserTest {
             ScrcpySession.listDisplaysCommand(ScrcpyServerVersion.DEFAULT),
             ScrcpySession.listCamerasCommand(ScrcpyServerVersion.DEFAULT),
         )) {
-            assertTrue(command, command.startsWith("CLASSPATH=/data/local/tmp/scrcpy-server-5.2.jar "))
-            assertTrue(command, command.contains("com.genymobile.scrcpy.Server 5.2 "))
+            assertTrue(command, command.startsWith("CLASSPATH=/data/local/tmp/scrcpy-server-${com.scrcpy.remote.scrcpy.ScrcpyServerVersion.DEFAULT.version}.jar "))
+            assertTrue(command, command.contains("com.genymobile.scrcpy.Server ${com.scrcpy.remote.scrcpy.ScrcpyServerVersion.DEFAULT.version} "))
         }
     }
 

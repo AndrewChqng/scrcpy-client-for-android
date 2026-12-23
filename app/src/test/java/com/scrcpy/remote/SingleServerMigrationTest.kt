@@ -23,7 +23,7 @@ class SingleServerMigrationTest {
             assertTrue("$token: ${globals.issues}", globals.issues.isEmpty())
             assertEquals(45, globals.value.maxFps)
             assertEquals(AudioSource.MIC_CAMCORDER, globals.value.audioSource)
-            assertEquals("5.2", globals.value.toOptions().toServerArgs().first())
+            assertEquals(ScrcpyServerVersion.DEFAULT.version, globals.value.toOptions().toServerArgs().first())
             val devices = SettingsCodec.decodeDevices("""[{"id":"retained","name":"Tablet","host":"192.0.2.10","port":5555,"isFavorite":true,"mirroringSettings":$settings}]""")
             assertTrue("$token: ${devices.issues}", devices.issues.isEmpty())
             val device = devices.value.single()
@@ -44,7 +44,7 @@ class SingleServerMigrationTest {
             val snapshot = ProfileBackupCodec.decode(raw.toByteArray())
             assertEquals(45, snapshot.settings.maxFps)
             assertEquals(AudioSource.MIC_CAMCORDER, snapshot.settings.audioSource)
-            assertEquals("5.2", snapshot.settings.toOptions().toServerArgs().first())
+            assertEquals(ScrcpyServerVersion.DEFAULT.version, snapshot.settings.toOptions().toServerArgs().first())
             val device = snapshot.devices.single()
             assertEquals("retained", device.id)
             assertEquals(45, device.mirroringSettings?.maxFps)
@@ -63,8 +63,8 @@ class SingleServerMigrationTest {
             val applied = request.applyTo(MirrorSettings())
             assertEquals(45, applied.maxFps)
             assertEquals(AudioSource.MIC_CAMCORDER, applied.audioSource)
-            assertEquals("5.2", applied.toOptions().toServerArgs().first())
-            assertTrue(request.toQuery().contains("server=5.2"))
+            assertEquals(ScrcpyServerVersion.DEFAULT.version, applied.toOptions().toServerArgs().first())
+            assertTrue(request.toQuery().contains("server=${ScrcpyServerVersion.DEFAULT.version}"))
             assertFalse(request.toQuery().contains("server=4.1"))
         }
     }

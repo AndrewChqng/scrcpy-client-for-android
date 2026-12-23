@@ -380,7 +380,7 @@ class SettingsCodecTest {
         for (legacy in listOf("V4_1", "4.1", "V5_0", "5.0", "5.0.1", "5.1", "5.2")) {
             val decoded = SettingsCodec.decodeSettings("""{"serverVersion":"$legacy"}""")
             assertTrue(decoded.issues.toString(), decoded.issues.isEmpty())
-            assertEquals("5.2", decoded.value.serverVersion.version)
+            assertEquals(ScrcpyServerVersion.DEFAULT.version, decoded.value.serverVersion.version)
         }
     }
 

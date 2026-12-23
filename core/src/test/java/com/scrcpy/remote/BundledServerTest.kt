@@ -69,17 +69,17 @@ class BundledServerTest {
         assertEquals(ScrcpyServerVersion.V5_0, ScrcpyServerVersion.DEFAULT)
         assertEquals(ScrcpyServerVersion.DEFAULT, ScrcpyServerVersion.of("4.1"))
         assertEquals(ScrcpyServerVersion.V5_0, ScrcpyServerVersion.of("5.0.1"))
-        assertEquals(ScrcpyServerVersion.V5_0, ScrcpyServerVersion.of("5.2"))
+        assertEquals(ScrcpyServerVersion.V5_0, ScrcpyServerVersion.of(ScrcpyServerVersion.DEFAULT.version))
         assertEquals(null, ScrcpyServerVersion.of("6.0"))
     }
 
     @Test fun legacyVersionLinksSelectThePatchUpgrade() {
-        assertEquals(listOf("5.2"), ScrcpyServerVersion.entries.map { it.version })
+        assertEquals(listOf(ScrcpyServerVersion.DEFAULT.version), ScrcpyServerVersion.entries.map { it.version })
         for (token in listOf("4.1", "5.0", "V4_1", "V5_0", "5.0.1", "5.1", "5.2", "V5_1", "V5_2")) {
             assertEquals(ScrcpyServerVersion.DEFAULT, ScrcpyServerVersion.of(token))
         }
         assertEquals(ScrcpyServerVersion.DEFAULT, ScrcpyServerVersion.of("5.0"))
-        assertEquals("5.2", ScrcpyServerVersion.V5_0.version)
+        assertEquals(ScrcpyServerVersion.DEFAULT.version, ScrcpyServerVersion.V5_0.version)
         assertEquals("V5_0", ScrcpyServerVersion.V5_0.name)
     }
 

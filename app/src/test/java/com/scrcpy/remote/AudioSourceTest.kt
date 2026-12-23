@@ -40,7 +40,7 @@ class AudioSourceTest {
                 val decoded = SettingsCodec.decodeSettings("""{"serverVersion":"$token","audioSource":"${source.name}"}""")
                 assertTrue(decoded.issues.isEmpty())
                 assertEquals(source, decoded.value.audioSource)
-                assertEquals("5.2", decoded.value.toOptions().toServerArgs().first())
+                assertEquals(ScrcpyServerVersion.DEFAULT.version, decoded.value.toOptions().toServerArgs().first())
             }
         }
     }
